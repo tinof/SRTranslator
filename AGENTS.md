@@ -57,6 +57,13 @@ engine runs the command named by `TRANSLATE_BIN` as `<bin> -s <source> [-l <targ
 - The add-on installs with `--no-deps --no-build-isolation`. A new runtime dependency here
   must already be in the add-on image, or the import fails there. `chardet` and
   `subtitle-filter` are (llm-subtrans brings them in).
+- **The `chardet>=5.2,<6` pin holds the add-on back.** `preprocess.py` (`decode_subtitle_bytes`)
+  trusts chardet only for the encoding names in `_MULTIBYTE_PREFIXES` at a confidence of
+  `CHARDET_MIN_CONFIDENCE` (0.9), both tuned on chardet 5. Since `--no-deps` skips this pin,
+  the add-on keeps its own `chardet<6.0.0` cap in its `pyproject.toml` so the image stays on
+  chardet 5. That cap is roadmap step S1.3 there, deferred on 2026-11-05 because this repo is
+  rarely used. Before you change this pin, re-check those names and confidence values under
+  chardet 6 or 7, then tell the add-on so S1.3 can lift its cap.
 - Keep the `srtranslator-trans` interface stable. The add-on relies on `-s` and `-l`, the
   exit status, the output name `<name>.<lang>.srt`, and a `*.proofread.json` report in the
   output's directory (it globs for it). On failure it shows stdout and stderr to the user.
