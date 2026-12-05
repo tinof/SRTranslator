@@ -127,7 +127,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 - **Status:** Open.
 - DeepL translates each list entry on its own; `context` is only a hint
-  (`srtranslator/translators/deepl_api.py:150-168`). `merge_continuations` joins only fragments of
+  (`srtranslator/translators/deepl_api.py:152-177`). `merge_continuations` joins only fragments of
   1.5 s or less with gaps of 0.3 s or less (`srtranslator/preprocess.py:347-353`), so most
   sentences that cross a cue boundary reach DeepL in pieces and come back with the wrong case
   endings and word order.
@@ -339,25 +339,21 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### E4: Current DeepL library and dependencies
 
-- **Status:** Open; `uv.lock` holds `deepl` 1.32.0, and 2.0.0 came out on 2026-11-24.
+- **Status:** Partial; empty texts no longer reach DeepL (E4.1) and the v3 source languages are
+  accepted (E4.5), both in the log; `uv.lock` still holds `deepl` 1.32.0 (2.0.0 is E4.2).
 - The add-on image runs `deepl` 1.33.0, `google-genai` 2.34.0 and `pydantic` 2.14.2 (`docker exec
   stremio-addon`, 2026-12-05); this lock holds 1.32.0, 2.24.0 and 2.13.5. The add-on installs with
   `--no-deps`, so this lock decides only what CI and local runs use: CI tests older libraries than
   production runs.
 - `deepl` 2.0.0 raises `ValueError` for a list of texts that holds `""`; 1.32.0 sends it (both run
   on 2026-12-05). `AssFile.translate` sends every event text, empty ones included
-  (`srtranslator/ass_file.py:290`). Every keyword `DeeplApi._request_kwargs` sends is still a
-  parameter in 2.0.0, and the client's retry and timeout defaults keep their values (5 and 10 s).
-  The suite replaces `DeepLClient` with a fake (`tests/test_deepl_api.py:40`), so it cannot show
+  (`srtranslator/ass_file.py:290`); since E4.1 `DeeplApi` keeps them out of the request. Every
+  keyword `DeeplApi._request_kwargs` sends is still a parameter in 2.0.0, and the client's retry
+  and timeout defaults keep their values (5 and 10 s). The suite replaces `DeepLClient` with a fake (`tests/test_deepl_api.py:40`), so it cannot show
   that an upgrade is safe.
 - Text translation stays on `/v2/translate`. Only the language list moved: `/v3/languages` replaces
   the deprecated `/v2/languages`, from which the tables in `srtranslator/trans_cli.py` were copied
   on 2026-10-06. The changelog notes and the survey are in the log (2026-12-05).
-- [E4.1][desk][batch] In `srtranslator/translators/deepl_api.py`, do not send a text that is empty
-  after `strip()`: `translate_batch` returns it unchanged at its position and sends the others, and
-  `translate_single` returns it without a request. Gate: `make check && make test`, with tests in
-  `tests/test_deepl_api.py`: a batch with an empty entry keeps its order and sends only the other
-  texts, and a batch of only empty texts sends no request.
 - [E4.2][desk][batch] Raise `deepl` to 2.0.0 in `uv.lock` and its floor to `>=1.33` in
   `pyproject.toml` (the add-on image has 1.33.0), and add `tests/test_deepl_contract.py`. It checks
   against the installed library, without a request, that every keyword `DeeplApi._request_kwargs`
@@ -373,12 +369,6 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   its `pyproject.toml` and `uv.lock`, rebuild the image, restart `stremio-addon` and run one DeepL
   job. Gate: `docker exec stremio-addon python -c "import deepl; print(deepl.__version__)"` prints
   `2.0.0`, and the job writes `<name>.fi.srt` and its report. Needs: E4.3.
-- [E4.5][desk][batch] In `srtranslator/trans_cli.py`, add the source codes that
-  `/v3/languages?resource=translate_text` lists beyond the current table (`ace`, `bho`, `ceb`,
-  `ckb`, `gom`, `kmr`, `lmo`, `mai`, `pag`, `pam`, `prs`, `scn`, `yue`; read 2026-12-05) to
-  `DEEPL_SOURCE_LANGUAGES`, and name the v3 endpoint and the date in its comment. The table stays
-  static: a job makes no languages request. Gate: `make check && make test`, with a
-  `tests/test_cli_deepl.py` case that `-s yue` reaches the argv as `yue`, not `auto`.
 - [E4.6][desk] Run `uv lock --upgrade` (`uv.lock`; `chardet` stays under its `<6` pin, see
   `CLAUDE.md`) and fix what the newer `ruff` and `basedpyright` report in `srtranslator/` and
   `tests/`. Behind on 2026-12-05: `google-genai`, `pydantic`, `ruff` (0.14.14), `basedpyright`

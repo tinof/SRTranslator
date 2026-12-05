@@ -98,3 +98,35 @@ first and added A1.1 to the Focus.
 - **Decided 2026-12-05 (owner):** `deepl-api` becomes the default, and `deepl-scrap`, `translatepy`
   and `pydeeplx` are removed with `selenium`, `free_proxy`, `translatepy`, `PyDeepLX` and
   `webdriverdownloader`.
+
+## 2026-12-05: E4.1 Skip empty texts in DeepL requests (PR #6)
+
+- [E4.1][desk][batch] In `srtranslator/translators/deepl_api.py`, do not send a text that is empty
+  after `strip()`: `translate_batch` returns it unchanged at its position and sends the others, and
+  `translate_single` returns it without a request. Gate: `make check && make test`, with tests in
+  `tests/test_deepl_api.py`: a batch with an empty entry keeps its order and sends only the other
+  texts, and a batch of only empty texts sends no request.
+- Evidence: `make check && make test` (287 passed) and CI on PR #6. New tests in
+  `tests/test_deepl_api.py`: `test_batch_skips_empty_and_whitespace_texts`,
+  `test_batch_of_only_empty_texts_sends_no_request`,
+  `test_batch_chunks_only_non_empty_texts_by_max_items` and
+  `test_translate_single_skips_empty_or_whitespace_text`.
+- Resolution: `translate_batch` sends only the non-empty texts, still in requests of at most
+  `max_items`, and writes each result back to its index with `zip(..., strict=True)`, so a result
+  count that differs from the request now raises. Built by Gemini 4 Neon (T3) in
+  `/ship:roadmap-batch` batch 1; cold Opus review LGTM.
+
+## 2026-12-05: E4.5 Accept the DeepL v3 source languages (PR #7)
+
+- [E4.5][desk][batch] In `srtranslator/trans_cli.py`, add the source codes that
+  `/v3/languages?resource=translate_text` lists beyond the current table (`ace`, `bho`, `ceb`,
+  `ckb`, `gom`, `kmr`, `lmo`, `mai`, `pag`, `pam`, `prs`, `scn`, `yue`; read 2026-12-05) to
+  `DEEPL_SOURCE_LANGUAGES`, and name the v3 endpoint and the date in its comment. The table stays
+  static: a job makes no languages request. Gate: `make check && make test`, with a
+  `tests/test_cli_deepl.py` case that `-s yue` reaches the argv as `yue`, not `auto`.
+- Evidence: `make check && make test` (283 passed) and CI on PR #7.
+  `test_trans_passes_v3_source_language` checks `--src-lang yue` in the argv and an empty stderr;
+  `test_source_language_codes` gained `yue` and `ckb`. The reviewer ran the new cases against
+  `origin/master`, where all three fail.
+- Resolution: the set holds 114 codes, the count the 2026-12-05 v3 answer gave. No other table
+  changed. Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 1; cold Opus review LGTM.
