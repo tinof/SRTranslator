@@ -414,3 +414,66 @@ def test_polish_flags_are_checked(argv, monkeypatch):
     monkeypatch.setenv("DEEPL_API_KEY", "k")
     with pytest.raises(SystemExit):
         trans_cli.main(argv)
+
+
+# --- SRTRANSLATOR_CONTEXT -----------------------------------------------------
+
+
+def test_context_env_is_appended_to_argv(tmp_path, monkeypatch):
+    monkeypatch.delenv("SRTRANSLATOR_CONTEXT", raising=False)
+    without_context = trans_cli.build_srtranslator_argv(
+        tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi"
+    )
+    text = "TV series: Example | Season 1, Episode 2 | Genre: Drama"
+    monkeypatch.setenv("SRTRANSLATOR_CONTEXT", f"  {text}  ")
+
+    with_context = trans_cli.build_srtranslator_argv(
+        tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi"
+    )
+
+    assert "--context" not in without_context
+    assert with_context == [*without_context, "--context", text]
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_context_env_leaves_argv_unchanged(tmp_path, monkeypatch, blank):
+    monkeypatch.delenv("SRTRANSLATOR_CONTEXT", raising=False)
+    without_context = trans_cli.build_srtranslator_argv(
+        tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi"
+    )
+    monkeypatch.setenv("SRTRANSLATOR_CONTEXT", blank)
+
+    argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
+
+    assert "--context" not in argv
+    assert argv == without_context
+
+
+def test_overlong_context_env_is_truncated_to_max_chars(tmp_path, monkeypatch):
+    raw = ("a" * 1999) + "Z" + ("b" * 500)
+    assert len(raw) == 2500
+    monkeypatch.setenv("SRTRANSLATOR_CONTEXT", raw)
+
+    argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
+
+    idx = argv.index("--context")
+    passed = argv[idx + 1]
+    assert trans_cli.MAX_CONTEXT_CHARS == 2000
+    assert len(passed) == 2000
+    assert passed == raw[:2000]
+
+
+def test_deferred_proofread_argv_carries_context_env(tmp_path, monkeypatch):
+    text = "TV series: Example | Season 1, Episode 2"
+    monkeypatch.setenv("SRTRANSLATOR_CONTEXT", text)
+    state = tmp_path / "s.json"
+
+    argv = trans_cli.build_srtranslator_argv(
+        tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi", state_path=state
+    )
+
+    idx = argv.index("--context")
+    assert argv[idx + 1] == text
+    state_idx = argv.index("--proofread-state")
+    assert argv[state_idx + 1] == str(state)
+    assert "--no-proofread" in argv
