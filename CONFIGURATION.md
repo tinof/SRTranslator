@@ -209,7 +209,8 @@ export GEMINI_API_KEY=...
 | `GOOGLE_CLOUD_LOCATION` | Vertex location. Default: `global` |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Gemini Developer API key, used when Vertex is off |
 | `SRTRANSLATOR_PROOFREAD_MODEL` | Reviewing model. Default: `gemini-3.8-flash`. Claude uses it only for a `claude-` name |
-| `GEMINI_THINKING_LEVEL` | `low`, `medium` or `high`. Default: `medium` |
+| `SRTRANSLATOR_PROOFREAD_THINKING` | `low`, `medium` or `high`. Wins over `GEMINI_THINKING_LEVEL`. Claude ignores it |
+| `GEMINI_THINKING_LEVEL` | `low`, `medium` or `high`, used when `SRTRANSLATOR_PROOFREAD_THINKING` is unset. Default: `medium` |
 | `CLAUDE_API_KEY` / `ANTHROPIC_API_KEY` | Claude API key for `--proofread-backend claude`, read in that order |
 
 The other Gemini variables do not apply to Claude. Its default model is
