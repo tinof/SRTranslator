@@ -32,6 +32,7 @@ from .presets import INSTRUCTION_PRESETS
 DEFAULT_TARGET = "Finnish"
 MODEL_TYPE = "quality_optimized"
 WRAP_LIMIT = 42
+MAX_CONTEXT_CHARS = 2000
 
 #: Target languages, by code or English name, to DeepL target codes.
 SUPPORTED_LANGUAGES = {
@@ -239,8 +240,9 @@ def build_srtranslator_argv(
 ) -> list[str]:
     """Arguments for the srtranslator pipeline, without the API key.
 
-    With ``state_path`` the review is skipped and its state saved there instead,
-    for a later --polish run.
+    Forwards ``SRTRANSLATOR_CONTEXT`` as ``--context`` when non-blank (capped at
+    ``MAX_CONTEXT_CHARS``). With ``state_path`` the review is skipped and its
+    state saved there instead, for a later --polish run.
     """
     argv = [
         str(srt_file),
@@ -258,6 +260,10 @@ def build_srtranslator_argv(
     preset = target_lang.split("-")[0].lower()
     if preset in INSTRUCTION_PRESETS:
         argv += ["--instruction-preset", preset]
+    context = os.environ.get("SRTRANSLATOR_CONTEXT", "").strip()
+    if context:
+        # One token, so a value that starts with "-" is not read as an option.
+        argv.append(f"--context={context[:MAX_CONTEXT_CHARS]}")
     if state_path:
         argv += ["--no-proofread", "--proofread-state", str(state_path)]
     return argv
