@@ -29,6 +29,13 @@ LOG = logging.getLogger("srtranslator")
 #: instead of re-decoding the whole file in a guessed encoding.
 UTF8_MAX_ERROR_SHARE = 0.001
 
+#: BOM-less UTF-16 detection: inspect up to this many bytes (even length) for
+#: NUL bytes concentrated at one parity (odd for UTF-16-LE, even for UTF-16-BE).
+UTF16_SAMPLE_BYTES = 4096
+UTF16_MIN_BYTES = 4
+UTF16_NUL_MIN_SHARE = 0.30
+UTF16_NUL_MAX_OTHER_SHARE = 0.05
+
 #: Single-byte encodings subtitles come in, in order of preference on a tie.
 _SINGLE_BYTE_ENCODINGS = ("cp1252", "cp1250", "cp1251")
 
@@ -41,6 +48,21 @@ _MIXED_SCRIPT = re.compile("[A-Za-z][\u0400-\u04ff]|[\u0400-\u04ff][A-Za-z]")
 #: Multi-byte encodings that only chardet can recognise without a BOM.
 _MULTIBYTE_PREFIXES = ("utf-16", "utf-32", "gb", "big5", "euc-", "shift_jis", "cp932", "iso-2022")
 CHARDET_MIN_CONFIDENCE = 0.9
+
+
+def _bomless_utf16_encoding(raw: bytes) -> str | None:
+    """Detect UTF-16 without a BOM from the share of NUL bytes at even vs odd offsets."""
+    if len(raw) < UTF16_MIN_BYTES or len(raw) % 2 != 0:
+        return None
+    sample = raw[:UTF16_SAMPLE_BYTES]
+    pairs = len(sample) // 2
+    even_nul_share = sample[0::2].count(0) / pairs
+    odd_nul_share = sample[1::2].count(0) / pairs
+    if odd_nul_share >= UTF16_NUL_MIN_SHARE and even_nul_share <= UTF16_NUL_MAX_OTHER_SHARE:
+        return "utf-16-le"
+    if even_nul_share >= UTF16_NUL_MIN_SHARE and odd_nul_share <= UTF16_NUL_MAX_OTHER_SHARE:
+        return "utf-16-be"
+    return None
 
 
 def _mostly_utf8(raw: bytes) -> str | None:
@@ -61,16 +83,25 @@ def _implausibility(text: str) -> int:
 def decode_subtitle_bytes(raw: bytes) -> str:
     """Decode a subtitle file, trying the encodings subtitles actually use.
 
-    BOM-marked UTF-16/32 and UTF-8 first. A UTF-8 file with a handful of broken
-    bytes loses only those bytes; re-reading it in a guessed encoding would garble
-    every letter. A multi-byte encoding chardet is sure of comes next. Otherwise
+    BOM-marked UTF-16/32 comes first, then BOM-less UTF-16 detected from NUL
+    bytes concentrated at even or odd offsets (before UTF-8, because NUL is
+    valid UTF-8), then UTF-8. A UTF-8 file with a handful of broken bytes loses
+    only those bytes; re-reading it in a guessed encoding would garble every
+    letter. A multi-byte encoding chardet is sure of comes next. Otherwise
     cp1252, cp1250 and cp1251 are each tried and the one producing the fewest
-    implausible characters wins. Reading with errors="ignore", as before, silently
-    dropped every accented letter of a cp1252 file.
+    implausible characters wins. Reading with errors="ignore", as before,
+    silently dropped every accented letter of a cp1252 file.
     """
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         try:
             return raw.decode("utf-16")
+        except UnicodeDecodeError:
+            pass
+
+    bomless_utf16 = _bomless_utf16_encoding(raw)
+    if bomless_utf16 is not None:
+        try:
+            return raw.decode(bomless_utf16)
         except UnicodeDecodeError:
             pass
 
