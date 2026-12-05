@@ -61,17 +61,17 @@ SUPPORTED_LANGUAGES = {
     "id": "id", "indonesian": "id",
 }  # fmt: skip
 
-# DeepL source languages (GET /v2/languages?type=source, 2026-10-06). Separate from
+# DeepL source languages (GET /v3/languages?resource=translate_text, 2026-12-05). Separate from
 # SUPPORTED_LANGUAGES, which lists targets: a source code takes no region (PT, not pt-PT).
 DEEPL_SOURCE_LANGUAGES = {
-    "af", "an", "ar", "as", "ay", "az", "ba", "be", "bg", "bn", "br", "bs", "ca", "cs",
-    "cy", "da", "de", "el", "en", "eo", "es", "et", "eu", "fa", "fi", "fr", "ga", "gl",
-    "gn", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "ig", "is", "it", "ja",
-    "jv", "ka", "kk", "ko", "ky", "la", "lb", "ln", "lt", "lv", "mg", "mi", "mk", "ml",
-    "mn", "mr", "ms", "mt", "my", "nb", "ne", "nl", "oc", "om", "pa", "pl", "ps", "pt",
-    "qu", "ro", "ru", "sa", "sk", "sl", "sq", "sr", "st", "su", "sv", "sw", "ta", "te",
-    "tg", "th", "tk", "tl", "tn", "tr", "ts", "tt", "uk", "ur", "uz", "vi", "wo", "xh",
-    "yi", "zh", "zu",
+    "ace", "af", "an", "ar", "as", "ay", "az", "ba", "be", "bg", "bho", "bn", "br", "bs", "ca",
+    "ceb", "ckb", "cs", "cy", "da", "de", "el", "en", "eo", "es", "et", "eu", "fa", "fi", "fr",
+    "ga", "gl", "gn", "gom", "gu", "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "ig", "is",
+    "it", "ja", "jv", "ka", "kk", "kmr", "ko", "ky", "la", "lb", "lmo", "ln", "lt", "lv",
+    "mai", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "nb", "ne", "nl", "oc", "om",
+    "pa", "pag", "pam", "pl", "prs", "ps", "pt", "qu", "ro", "ru", "sa", "scn", "sk", "sl",
+    "sq", "sr", "st", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tn", "tr", "ts",
+    "tt", "uk", "ur", "uz", "vi", "wo", "xh", "yi", "yue", "zh", "zu",
 }  # fmt: skip
 SOURCE_LANGUAGE_ALIASES = {"no": "nb", "nn": "nb", "iw": "he"}
 

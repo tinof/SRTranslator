@@ -132,7 +132,7 @@ def test_unknown_preset_is_rejected():
 @pytest.mark.parametrize(
     ("given", "expected"),
     [("en", "en"), ("sq", "sq"), ("pt", "pt"), ("pt-br", "pt"), ("no", "nb"),
-     ("Norwegian", "nb"), ("auto", "auto"), ("xx", "auto")],
+     ("Norwegian", "nb"), ("yue", "yue"), ("ckb", "ckb"), ("auto", "auto"), ("xx", "auto")],
 )  # fmt: skip
 def test_source_language_codes(given, expected):
     assert trans_cli.get_source_language_code(given) == expected
@@ -170,6 +170,21 @@ def test_trans_runs_the_full_pipeline_without_the_key(tmp_path, monkeypatch):
     assert argv[argv.index("--instruction-preset") + 1] == "fi"
     assert argv[argv.index("--output") + 1] == str(tmp_path / "tt1.fi.srt")
     assert not (tmp_path / "tt1.src.srt.tmp").exists()
+
+
+def test_trans_passes_v3_source_language(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "tt1.src.srt"
+    source.write_text(SOURCE, encoding="utf-8")
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    seen = []
+    _fake_pipeline(monkeypatch, seen)
+
+    assert trans_cli.main(["-s", "yue", str(source)]) == 0
+
+    argv = seen[0]
+    assert "--src-lang" in argv
+    assert argv[argv.index("--src-lang") + 1] == "yue"
+    assert capsys.readouterr().err == ""
 
 
 def test_trans_needs_the_key(tmp_path, monkeypatch):
