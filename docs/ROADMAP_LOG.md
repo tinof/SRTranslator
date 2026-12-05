@@ -150,3 +150,37 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   `origin/master`, where all three fail.
 - Resolution: the set holds 114 codes, the count the 2026-12-05 v3 answer gave. No other table
   changed. Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 1; cold Opus review LGTM.
+
+## 2026-12-05: E4.2 Lock deepl 2.0.0 with a contract test (PR #10)
+
+- [E4.2][desk][batch] Raise `deepl` to 2.0.0 in `uv.lock` and its floor to `>=1.33` in
+  `pyproject.toml` (the add-on image has 1.33.0), and add `tests/test_deepl_contract.py`. It checks
+  against the installed library, without a request, that every keyword `DeeplApi._request_kwargs`
+  can produce is a parameter of `deepl.DeepLClient.translate_text` and that `deepl.TextResult` takes
+  `billed_characters` and `model_type_used`. Gate: `make check && make test` with `uv.lock` at
+  `deepl` 2.0.0, and the new test also passes under `uv run --with 'deepl==1.33.0' pytest
+  tests/test_deepl_contract.py`. Needs: E4.1.
+- Evidence: `make check && make test` on the 2.0.0 lock (292 passed),
+  `uv run --with 'deepl==1.33.0' pytest tests/test_deepl_contract.py` (2 passed) and CI on PR #10.
+  The reviewer also ran the new test on `origin/master` with 1.32.0 (2 passed) and saw a bogus
+  keyword in `_request_kwargs` fail it.
+- Resolution: only `deepl` moved in the lock. The test builds `DeeplApi` with every option set and
+  compares the keys with the `translate_text` signature, then binds them. Q2.5 merged after it with
+  a new key the test does not set yet (E4.7). Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch`
+  batch 1; cold Opus review LGTM.
+
+## 2026-12-05: Q2.5 Add --tag-handling-version (PR #11)
+
+- [Q2.5][desk][batch] Add `--tag-handling-version {v1,v2}` in `srtranslator/__main__.py` and
+  `srtranslator/translators/deepl_api.py`: send `tag_handling_version` only when the flag is set,
+  and log once the version DeepL reports (`TextResult.tag_handling_version`, read with `getattr`
+  because `deepl` 1.32 lacks it). Gate: `make check && make test`, with `tests/test_deepl_api.py`
+  cases for the request keyword set and unset.
+- Evidence: `make check && make test` (297 passed) and CI on PR #11. New tests in
+  `tests/test_deepl_api.py` (key sent when set, absent when unset, version logged once, no log
+  without the attribute) and `tests/test_cli_deepl.py` (pass-through, default omission, usage error
+  for another translator).
+- Resolution: the flag is a usage error with any translator but `deepl-api`, like `--glossary-id`.
+  `srtranslator-trans` does not pass it (Q2.6). `deepl` 2.0.0's `TextResult` has the attribute, so
+  the version line prints on the current lock. README gained the flag in the docs PR. Built by
+  Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 1; cold Opus review LGTM.

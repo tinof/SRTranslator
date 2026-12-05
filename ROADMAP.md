@@ -64,7 +64,7 @@ same item stay startable. `/ship:roadmap-next` reads this list; remove an entry 
 - **A1.2: set the proof-read env in the add-on.** After A1.1 lands.
 - **A3.2: three add-on DeepL runs with kept reports.** After A3.1 lands and the add-on keeps
   each job's `.proofread.json`.
-- **E4.3: one live DeepL run on the 2.0.0 lock.** About 1,000 billed characters. After E4.2 lands.
+- **E4.3: one live DeepL run on the 2.0.0 lock.** About 1,000 billed characters.
 - **E4.4: raise `deepl` in the add-on image.** After E4.3.
 
 ## Priorities
@@ -127,7 +127,8 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### Q2: Translate sentences that span cues as one DeepL text
 
-- **Status:** Open.
+- **Status:** Open; `--tag-handling-version` exists (Q2.5, in the log); sentence grouping (Q2.1)
+  has not started.
 - DeepL translates each list entry on its own; `context` is only a hint
   (`srtranslator/translators/deepl_api.py:152-177`). `merge_continuations` joins only fragments of
   1.5 s or less with gaps of 0.3 s or less (`srtranslator/preprocess.py:347-353`), so most
@@ -147,7 +148,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `<cb/>` design.
 - `tag_handling_version` `v2` is DeepL's reworked tag algorithm. An account that first used tag
   handling before 2025-12-01 stays on v1 until it sends the parameter, and v2 parses XML strictly.
-  The locked library takes the parameter; `srtranslator/translators/deepl_api.py` does not send it.
+  `--tag-handling-version` sends it (Q2.5); `srtranslator-trans` does not, until Q2.6 decides.
 - [Q2.1][desk] Behind a new `--sentence-groups` flag (off by default) in
   `srtranslator/__main__.py`, group consecutive cues that form one sentence (no sentence-ending
   punctuation, gap under 1.0 s, no dialogue dash, at most 3 cues) in `srtranslator/srt_file.py`
@@ -171,11 +172,6 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   which is likeliest where Finnish word order differs most. Gate: `make check && make test`, with
   fake-translator tests for a two-cue and a three-cue split, the punctuation preference, the
   too-few-words fallback and italics inside a group. Needs: Q2.1.
-- [Q2.5][desk][batch] Add `--tag-handling-version {v1,v2}` in `srtranslator/__main__.py` and
-  `srtranslator/translators/deepl_api.py`: send `tag_handling_version` only when the flag is set,
-  and log once the version DeepL reports (`TextResult.tag_handling_version`, read with `getattr`
-  because `deepl` 1.32 lacks it). Gate: `make check && make test`, with `tests/test_deepl_api.py`
-  cases for the request keyword set and unset.
 - [Q2.6][owner][deepl][reassess] Translate one Q1.1 episode with `--tag-handling-version v1` and
   with `v2` and compare the cues that hold `<i>`: tags lost, moved or unbalanced, and the Finnish
   inside them. Gate: the counts and the owner's choice of the version `srtranslator-trans` sends, in
@@ -206,8 +202,8 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 ### Q4: DeepL style rules and translation memory
 
 - **Status:** Open.
-- The locked `deepl` 1.32.0 accepts `style_rule`, `translation_memory` and
-  `translation_memory_threshold` on `translate_text` (checked 2026-11-05);
+- The locked `deepl` 2.0.0 accepts `style_rule`, `translation_memory`,
+  `translation_memory_threshold` and `style_profile` on `translate_text` (checked 2026-12-05);
   `srtranslator/translators/deepl_api.py` sends none of them. Whether a style rule works for
   Finnish, combines with `custom_instructions`, and beats the preset is unknown.
 - `/v3/languages?resource=translate_text` reports `style_rules` and `translation_memory` as `stable`
@@ -232,7 +228,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   the glossary, the style rule, the translation memory and its threshold, with one warning that
   names what was left out. Gate: `make check && make test`, with tests on the request arguments
   with and without the profile, one of them with a translation memory and a threshold configured,
-  and a `tests/test_cli_deepl.py` case for the variable. Needs: Q4.1, E4.2.
+  and a `tests/test_cli_deepl.py` case for the variable. Needs: Q4.1.
 
 ### Q5: Programme metadata as DeepL context
 
@@ -375,28 +371,23 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### E4: Current DeepL library and dependencies
 
-- **Status:** Partial; empty texts no longer reach DeepL (E4.1) and the v3 source languages are
-  accepted (E4.5), both in the log; `uv.lock` still holds `deepl` 1.32.0 (2.0.0 is E4.2).
+- **Status:** Partial; empty texts are skipped (E4.1), the v3 source languages are accepted (E4.5)
+  and the lock holds `deepl` 2.0.0 (E4.2), all in the log; the live run, the add-on image and the
+  rest of the lock are open.
 - The add-on image runs `deepl` 1.33.0, `google-genai` 2.34.0 and `pydantic` 2.14.2 (`docker exec
-  stremio-addon`, 2026-12-05); this lock holds 1.32.0, 2.24.0 and 2.13.5. The add-on installs with
-  `--no-deps`, so this lock decides only what CI and local runs use: CI tests older libraries than
-  production runs.
+  stremio-addon`, 2026-12-05); this lock holds 2.0.0 (since E4.2), 2.24.0 and 2.13.5. The add-on
+  installs with `--no-deps`, so this lock decides only what CI and local runs use: CI tests older
+  `google-genai` and `pydantic` than production runs.
 - `deepl` 2.0.0 raises `ValueError` for a list of texts that holds `""`; 1.32.0 sends it (both run
   on 2026-12-05). `AssFile.translate` sends every event text, empty ones included
   (`srtranslator/ass_file.py:290`); since E4.1 `DeeplApi` keeps them out of the request. Every
   keyword `DeeplApi._request_kwargs` sends is still a parameter in 2.0.0, and the client's retry
-  and timeout defaults keep their values (5 and 10 s). The suite replaces `DeepLClient` with a fake (`tests/test_deepl_api.py:40`), so it cannot show
-  that an upgrade is safe.
+  and timeout defaults keep their values (5 and 10 s). The suite replaces `DeepLClient` with a
+  fake (`tests/test_deepl_api.py:49`); `tests/test_deepl_contract.py` (E4.2) checks the request
+  keywords and the result fields against the installed library instead.
 - Text translation stays on `/v2/translate`. Only the language list moved: `/v3/languages` replaces
   the deprecated `/v2/languages`, from which the tables in `srtranslator/trans_cli.py` were copied
   on 2026-10-06. The changelog notes and the survey are in the log (2026-12-05).
-- [E4.2][desk][batch] Raise `deepl` to 2.0.0 in `uv.lock` and its floor to `>=1.33` in
-  `pyproject.toml` (the add-on image has 1.33.0), and add `tests/test_deepl_contract.py`. It checks
-  against the installed library, without a request, that every keyword `DeeplApi._request_kwargs`
-  can produce is a parameter of `deepl.DeepLClient.translate_text` and that `deepl.TextResult` takes
-  `billed_characters` and `model_type_used`. Gate: `make check && make test` with `uv.lock` at
-  `deepl` 2.0.0, and the new test also passes under `uv run --with 'deepl==1.33.0' pytest
-  tests/test_deepl_contract.py`. Needs: E4.1.
 - [E4.3][owner][deepl] Live smoke run on the 2.0.0 lock: `uv run srtranslator <sample>.srt -i en -o
   fi -t deepl-api --no-proofread` on a sample of about 20 cues (about 1,000 billed characters).
   Gate: the Finnish file is written, and the log shows `DeepL model used` and the billed
@@ -409,7 +400,10 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `CLAUDE.md`) and fix what the newer `ruff` and `basedpyright` report in `srtranslator/` and
   `tests/`. Behind on 2026-12-05: `google-genai`, `pydantic`, `ruff` (0.14.14), `basedpyright`
   (1.37.2) and `pytest` (9.0.2). Gate: `make check && make test`, and `uv tree --outdated --depth 1`
-  lists only `chardet`. Needs: E4.2, E2.3.
+  lists only `chardet`. Needs: E2.3.
+- [E4.7][desk][batch] In `tests/test_deepl_contract.py`, build the `DeeplApi` with
+  `tag_handling_version` set as well, so the keyword check covers the key Q2.5 added after the test
+  was written. Gate: `make check && make test`, and the test fails when the request key is renamed.
 
 ## Explicit non-goals
 
