@@ -52,6 +52,7 @@ class DeeplApi(Translator):
         split_sentences="nonewlines",
         custom_instructions: list[str] | None = None,
         glossary_id: str | None = None,
+        tag_handling_version: str | None = None,
     ):
         if custom_instructions:
             if len(custom_instructions) > MAX_CUSTOM_INSTRUCTIONS:
@@ -70,11 +71,13 @@ class DeeplApi(Translator):
         self.model_type = model_type
         self.preserve_formatting = preserve_formatting
         self.tag_handling = tag_handling
+        self.tag_handling_version = tag_handling_version
         self.split_sentences = split_sentences
         self.custom_instructions = custom_instructions
         self.glossary_id = glossary_id
         self.billed_characters = 0
         self.logged_model_type = False  # Only log once
+        self.logged_tag_handling_version = False  # Only log once
 
     def _request_kwargs(
         self,
@@ -102,6 +105,8 @@ class DeeplApi(Translator):
             kwargs["preserve_formatting"] = self.preserve_formatting
         if self.tag_handling:
             kwargs["tag_handling"] = self.tag_handling
+        if self.tag_handling_version:
+            kwargs["tag_handling_version"] = self.tag_handling_version
         if self.split_sentences:
             kwargs["split_sentences"] = self.split_sentences
 
@@ -122,7 +127,7 @@ class DeeplApi(Translator):
         return xml_unescape_text(text) if self.tag_handling == "xml" else text
 
     def _record_result(self, result) -> None:
-        """Accumulate billing and log the model actually used, once."""
+        """Accumulate billing and log the model and tag handling version used, once."""
         billed = getattr(result, "billed_characters", None)
         if billed:
             self.billed_characters += billed
@@ -132,6 +137,12 @@ class DeeplApi(Translator):
             if model_used:
                 self.logged_model_type = True
                 LOG.info("DeepL model used: %s", model_used)
+
+        if not self.logged_tag_handling_version:
+            tag_version = getattr(result, "tag_handling_version", None)
+            if tag_version:
+                self.logged_tag_handling_version = True
+                LOG.info("DeepL tag handling version used: %s", tag_version)
 
     def translate_single(
         self,
