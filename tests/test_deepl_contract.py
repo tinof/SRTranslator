@@ -14,6 +14,7 @@ def test_request_kwargs_match_deepl_translate_text_signature():
         model_type="quality_optimized",
         preserve_formatting=True,
         tag_handling="xml",
+        tag_handling_version="v2",
         split_sentences="nonewlines",
         custom_instructions=["Keep character names untranslated"],
         glossary_id="glossary-123",
@@ -32,9 +33,19 @@ def test_request_kwargs_match_deepl_translate_text_signature():
         and name not in {"self", "text"}
     }
 
-    assert kwargs
+    expected_optional = {
+        "context",
+        "preserve_formatting",
+        "tag_handling",
+        "tag_handling_version",
+        "split_sentences",
+        "custom_instructions",
+        "glossary",
+    }
     unknown = set(kwargs) - accepted
     assert not unknown, f"DeeplApi._request_kwargs produced unknown keys: {sorted(unknown)}"
+    missing = expected_optional - set(kwargs)
+    assert not missing, f"DeeplApi._request_kwargs missed optional keys: {sorted(missing)}"
     sig.bind(translator.translator, ["Hello"], **kwargs)
     sig.bind(translator.translator, "Hello", **kwargs)
 
