@@ -269,6 +269,9 @@ srtranslator-trans                         # every .srt here without a language 
   `--filter-sdh --merge-fragments --wrap-limit 42`, and the instruction preset of the target
   language when one exists. Proof-reading and `fix-finnish-subs` follow as usual.
 - **Key**: it reads `DEEPL_API_KEY` and never puts the key on a command line.
+- **Programme context**: when `SRTRANSLATOR_CONTEXT` is set, its text (at most 2,000
+  characters) goes to DeepL as `--context`, for example
+  `TV series: <name> | Season 1, Episode 2 | Genre: <genre>`. Context is not billed.
 - **Deferred proof-reading**: `--defer-proofread STATE` skips the AI proof-read of a single
   file and saves what it needs to `STATE`, so the translation is ready at once. A later
   `srtranslator-trans --polish STATE --output OUT` reviews it and needs no DeepL key. It always
