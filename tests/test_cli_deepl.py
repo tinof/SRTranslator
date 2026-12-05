@@ -110,6 +110,101 @@ def test_tag_handling_version_rejected_for_other_translators(source_file, capsys
     assert "--tag-handling-version" in capsys.readouterr().err
 
 
+def test_style_rule_and_translation_memory_are_passed_through(
+    source_file, fixer_calls, monkeypatch
+):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    code = run(
+        source_file,
+        "--style-rule",
+        "sr-123",
+        "--translation-memory",
+        "tm-456",
+        "--translation-memory-threshold",
+        "80",
+    )
+    assert code == 0
+    assert CapturingTranslator.built["style_rule"] == "sr-123"
+    assert CapturingTranslator.built["translation_memory"] == "tm-456"
+    assert CapturingTranslator.built["translation_memory_threshold"] == 80
+
+
+def test_translation_memory_threshold_zero_is_passed_through(source_file, fixer_calls, monkeypatch):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    code = run(
+        source_file,
+        "--translation-memory",
+        "tm-456",
+        "--translation-memory-threshold",
+        "0",
+    )
+    assert code == 0
+    assert CapturingTranslator.built["translation_memory"] == "tm-456"
+    assert CapturingTranslator.built["translation_memory_threshold"] == 0
+
+
+def test_style_rule_and_translation_memory_omitted_by_default(
+    source_file, fixer_calls, monkeypatch
+):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    assert run(source_file) == 0
+    assert "style_rule" not in CapturingTranslator.built
+    assert "translation_memory" not in CapturingTranslator.built
+    assert "translation_memory_threshold" not in CapturingTranslator.built
+
+
+@pytest.mark.parametrize("threshold", ["0", "80"])
+def test_translation_memory_threshold_without_memory_exits_2(
+    source_file, monkeypatch, capsys, threshold
+):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    with pytest.raises(SystemExit) as exc_info:
+        run(source_file, "--translation-memory-threshold", threshold)
+
+    assert exc_info.value.code == 2
+    assert "--translation-memory" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("threshold", ["-1", "101"])
+def test_translation_memory_threshold_out_of_range_exits_2(
+    source_file, monkeypatch, capsys, threshold
+):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    with pytest.raises(SystemExit) as exc_info:
+        run(
+            source_file,
+            "--translation-memory",
+            "tm-456",
+            "--translation-memory-threshold",
+            threshold,
+        )
+
+    assert exc_info.value.code == 2
+    assert "--translation-memory-threshold" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("extra", "flag_in_error"),
+    [
+        (["--style-rule", "sr-123"], "--style-rule"),
+        (["--translation-memory", "tm-456"], "--translation-memory"),
+        (
+            ["--translation-memory", "tm-456", "--translation-memory-threshold", "80"],
+            "--translation-memory-threshold",
+        ),
+        (["--translation-memory-threshold", "0"], "--translation-memory-threshold"),
+    ],
+)
+def test_style_rule_and_tm_rejected_for_other_translators(
+    source_file, capsys, extra, flag_in_error
+):
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main([str(source_file), "-t", "deepl-scrap", *extra])
+
+    assert exc_info.value.code == 2
+    assert flag_in_error in capsys.readouterr().err
+
+
 def test_output_path_and_finnish_fixer(source_file, fixer_calls, monkeypatch, tmp_path):
     monkeypatch.setenv("DEEPL_API_KEY", "k")
     out = tmp_path / "movie.fi.srt"
@@ -484,3 +579,55 @@ def test_dash_led_context_env_parses_as_the_context(tmp_path, monkeypatch, value
     argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
 
     assert cli.build_parser().parse_args(argv).context == value
+
+
+# --- DEEPL_STYLE_RULE / DEEPL_TRANSLATION_MEMORY -----------------------------
+
+
+def test_style_rule_and_tm_env_are_appended_to_argv(tmp_path, monkeypatch):
+    monkeypatch.delenv("SRTRANSLATOR_CONTEXT", raising=False)
+    monkeypatch.delenv("DEEPL_STYLE_RULE", raising=False)
+    monkeypatch.delenv("DEEPL_TRANSLATION_MEMORY", raising=False)
+    baseline = trans_cli.build_srtranslator_argv(
+        tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi"
+    )
+
+    monkeypatch.setenv("DEEPL_STYLE_RULE", "  sr-123  ")
+    monkeypatch.setenv("DEEPL_TRANSLATION_MEMORY", "  tm-456  ")
+    argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
+
+    assert not any(arg.startswith("--style-rule") for arg in baseline)
+    assert not any(arg.startswith("--translation-memory") for arg in baseline)
+    assert argv == [*baseline, "--style-rule=sr-123", "--translation-memory=tm-456"]
+
+    parsed = cli.build_parser().parse_args(argv)
+    assert parsed.style_rule == "sr-123"
+    assert parsed.translation_memory == "tm-456"
+    assert parsed.translation_memory_threshold is None
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_style_rule_and_tm_env_leave_argv_unchanged(tmp_path, monkeypatch, blank):
+    monkeypatch.delenv("SRTRANSLATOR_CONTEXT", raising=False)
+    monkeypatch.delenv("DEEPL_STYLE_RULE", raising=False)
+    monkeypatch.delenv("DEEPL_TRANSLATION_MEMORY", raising=False)
+    baseline = trans_cli.build_srtranslator_argv(
+        tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi"
+    )
+
+    monkeypatch.setenv("DEEPL_STYLE_RULE", blank)
+    monkeypatch.setenv("DEEPL_TRANSLATION_MEMORY", blank)
+    argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
+
+    assert argv == baseline
+
+
+def test_dash_led_style_rule_and_tm_env_parse_as_values(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEEPL_STYLE_RULE", "-sr-1")
+    monkeypatch.setenv("DEEPL_TRANSLATION_MEMORY", "-tm-2")
+
+    argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
+    parsed = cli.build_parser().parse_args(argv)
+
+    assert parsed.style_rule == "-sr-1"
+    assert parsed.translation_memory == "-tm-2"
