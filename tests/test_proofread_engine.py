@@ -174,6 +174,16 @@ def test_the_cost_guard_skips_before_calling_the_model():
     assert backend.calls == []
 
 
+def test_the_cost_guard_skips_a_claude_sonnet_run_over_the_limit():
+    # The assumed output alone (14,000 tokens at $10 per million) is $0.14.
+    backend = FakeBackend([BANK_PATCH], model="claude-sonnet-5-5")
+    result = run_proofread(make_document(), backend, ProofreadOptions(max_cost_usd=0.10))
+
+    assert result.status == "skipped"
+    assert "over the" in result.error
+    assert backend.calls == []
+
+
 def test_an_unpriced_model_never_trips_the_cost_guard():
     backend = FakeBackend([], model="some-new-model")
     result = run_proofread(make_document(), backend, ProofreadOptions(max_cost_usd=0.0001))

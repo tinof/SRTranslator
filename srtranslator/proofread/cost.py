@@ -13,9 +13,9 @@ from .models import BackendUsage
 #: USD per million tokens: (input, output, cached input). Output includes the
 #: thinking tokens a reasoning model bills.
 #:
-#: Verified against Google's published rates in September 2026. The Flash rates
-#: below are introductory and are scheduled to double on 1 January 2027, so treat
-#: a cost printed after that date as a floor, not a quote.
+#: The Gemini rates were verified against Google's published rates in September
+#: 2026. The Flash rates are introductory and are scheduled to double on 1 January
+#: 2027, so treat a Gemini cost printed after that date as a floor, not a quote.
 PRICES: dict[str, tuple[float, float, float]] = {
     "gemini-3.8-flash": (0.75, 3.75, 0.075),
     "gemini-3.7-flash": (0.75, 3.75, 0.075),
@@ -23,6 +23,17 @@ PRICES: dict[str, tuple[float, float, float]] = {
     "gemini-3.5-flash-lite": (0.30, 2.50, 0.03),
     "gemini-3-flash": (0.50, 3.00, 0.05),
     "gemini-3-flash-lite": (0.25, 1.50, 0.025),
+    # Claude API list prices with global routing, as the Stremio add-on's cost
+    # table read them on 2026-11-29. Thinking is billed as output. Opus 5, Opus 4.8
+    # and Sonnet 5 are here because a server-side refusal fallback can serve the
+    # answer on one of them, and the reply names the model that served it. Haiku
+    # 5.5 bills a prompt over 100K tokens at five times its rates.
+    "claude-sonnet-5-5": (2.00, 10.00, 0.10),
+    "claude-opus-5-5": (4.00, 20.00, 0.20),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01),
+    "claude-opus-5": (5.00, 25.00, 0.50),
+    "claude-opus-4-8": (5.00, 25.00, 0.50),
+    "claude-sonnet-5": (2.00, 10.00, 0.20),
 }
 
 PRICES_VALID_UNTIL = "2026-12-31"
