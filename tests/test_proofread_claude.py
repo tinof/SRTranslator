@@ -80,7 +80,7 @@ def review(backend):
 
 @pytest.fixture
 def clear_env(monkeypatch):
-    for name in ("CLAUDE_API_KEY", "ANTHROPIC_API_KEY"):
+    for name in ("CLAUDE_API_KEY", "ANTHROPIC_API_KEY", "SRTRANSLATOR_PROOFREAD_MODEL"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -256,3 +256,60 @@ def test_a_client_that_cannot_be_built_is_unavailable(monkeypatch, clear_env):
     monkeypatch.setattr(anthropic, "Anthropic", explode)
     with pytest.raises(BackendUnavailable, match="Could not build"):
         claude.ClaudeBackend.from_env()
+
+
+# --- configured model -----------------------------------------------------------
+
+
+def test_a_claude_model_in_the_environment_is_the_default(monkeypatch, clear_env):
+    monkeypatch.setenv("CLAUDE_API_KEY", "claude-key")
+    monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_MODEL", "claude-opus-5-5")
+    install_fake_client(monkeypatch)
+
+    assert claude.default_model() == "claude-opus-5-5"
+    assert claude.ClaudeBackend.from_env().model == "claude-opus-5-5"
+
+
+def test_a_gemini_model_in_the_environment_is_not_a_claude_default(monkeypatch, clear_env):
+    """The same variable names the Gemini reviewer, so a Gemini value never reaches
+    the Claude API."""
+    monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_MODEL", "gemini-3.8-flash")
+    assert claude.default_model() == "claude-sonnet-5-5"
+
+
+# --- declined attempts ------------------------------------------------------------
+
+
+def iteration(kind, model, *, input_tokens, output_tokens):
+    return SimpleNamespace(
+        type=kind,
+        model=model,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cache_read_input_tokens=0,
+        cache_creation_input_tokens=0,
+    )
+
+
+def test_a_declined_attempt_before_a_fallback_is_charged_at_its_own_rate():
+    served = message(
+        [text('{"patches": []}')], model="claude-sonnet-5", cache_read=0, cache_creation=0
+    )
+    served.usage.iterations = [
+        iteration("message", "claude-sonnet-5-5", input_tokens=20_000, output_tokens=1_000),
+        iteration("fallback_message", "claude-sonnet-5", input_tokens=20_000, output_tokens=1_200),
+    ]
+
+    response = review(claude.ClaudeBackend(FakeClient([served])))
+
+    # Sonnet 5.5 at $2 in and $10 out per million: 0.04 + 0.01.
+    assert response.usage.extra_cost_usd == pytest.approx(0.05)
+    assert response.usage.prompt_tokens == 20_000
+
+
+def test_an_answer_without_a_fallback_has_no_extra_cost():
+    plain = message([text('{"patches": []}')])
+    plain.usage.iterations = [
+        iteration("message", "claude-sonnet-5-5", input_tokens=20_000, output_tokens=1_200),
+    ]
+    assert review(claude.ClaudeBackend(FakeClient([plain]))).usage.extra_cost_usd == 0.0

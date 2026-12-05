@@ -49,7 +49,12 @@ def sdk_available() -> bool:
 
 
 def default_model() -> str:
-    return DEFAULT_MODEL
+    """$SRTRANSLATOR_PROOFREAD_MODEL when it names a Claude model, else Sonnet 5.5.
+
+    The same variable configures the Gemini reviewer, so a Gemini value is skipped.
+    """
+    configured = os.environ.get("SRTRANSLATOR_PROOFREAD_MODEL", "").strip()
+    return configured if configured.startswith("claude-") else DEFAULT_MODEL
 
 
 def default_thinking_level() -> str:
@@ -101,7 +106,9 @@ class ClaudeBackend:
         except Exception as error:  # noqa: BLE001 - client errors are untyped
             raise BackendUnavailable(f"Could not build a Claude client: {error}") from error
 
-        return cls(client, model=model or DEFAULT_MODEL, effort=effort or DEFAULT_EFFORT, **kwargs)
+        return cls(
+            client, model=model or default_model(), effort=effort or DEFAULT_EFFORT, **kwargs
+        )
 
     def review(
         self,
@@ -205,6 +212,25 @@ class ClaudeBackend:
             output_tokens=count("output_tokens"),
             thoughts_tokens=0,
             cached_tokens=cache_read,
+            extra_cost_usd=ClaudeBackend._declined_cost(usage),
+        )
+
+    @staticmethod
+    def _declined_cost(usage: Any) -> float:
+        """What the attempts declined before a server-side fallback cost.
+
+        The top-level counts describe only the attempt that answered. When a
+        fallback model served the answer, every plain ``message`` iteration before
+        it was a declined attempt, priced at the rate of the model that ran it.
+        Some declines are not billed; counting them all errs on the high side.
+        """
+        from ..cost import iteration_cost
+
+        iterations = list(getattr(usage, "iterations", None) or [])
+        if not any(getattr(item, "type", "") == "fallback_message" for item in iterations):
+            return 0.0
+        return sum(
+            iteration_cost(item) for item in iterations if getattr(item, "type", "") == "message"
         )
 
     def create_cached_prefix(

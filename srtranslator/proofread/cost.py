@@ -36,6 +36,12 @@ PRICES: dict[str, tuple[float, float, float]] = {
     "claude-sonnet-5": (2.00, 10.00, 0.20),
 }
 
+#: Models that bill a long prompt at a multiple of their rates: (prompt tokens
+#: above which a request is long, multiplier for all of its tokens).
+LONG_PROMPT: dict[str, tuple[int, float]] = {
+    "claude-haiku-5-5": (100_000, 5.0),
+}
+
 PRICES_VALID_UNTIL = "2026-12-31"
 
 #: Characters per token. Finnish packs fewer characters into a token than English
@@ -99,7 +105,28 @@ def estimate(
 
     input_price, output_price, _ = prices
     cost = (prompt_tokens * input_price + output_tokens * output_price) / 1_000_000
+    cost *= _long_prompt_factor(model, prompt_tokens // max(calls, 1))
     return CostEstimate(prompt_tokens, output_tokens, cost)
+
+
+def _long_prompt_factor(model: str, prompt_tokens: int) -> float:
+    threshold, factor = LONG_PROMPT.get(normalize_model(model), (0, 1.0))
+    return factor if threshold and prompt_tokens > threshold else 1.0
+
+
+def iteration_cost(item: object) -> float:
+    """Cost of one Claude usage iteration, priced at the model that ran it."""
+
+    def count(field: str) -> int:
+        return int(getattr(item, field, 0) or 0)
+
+    cache_read = count("cache_read_input_tokens")
+    usage = BackendUsage(
+        prompt_tokens=count("input_tokens") + cache_read + count("cache_creation_input_tokens"),
+        output_tokens=count("output_tokens"),
+        cached_tokens=cache_read,
+    )
+    return compute_cost(usage, str(getattr(item, "model", "") or "")) or 0.0
 
 
 def compute_cost(usage: BackendUsage, model: str) -> float | None:
@@ -117,4 +144,7 @@ def compute_cost(usage: BackendUsage, model: str) -> float | None:
         + usage.cached_tokens * cached_price
         + billed_output * output_price
     ) / 1_000_000
-    return cost
+    # The counts are summed over a run's requests, so a batched run is judged by
+    # its total: that can only over-state the cost, never under-state it.
+    cost *= _long_prompt_factor(model, usage.prompt_tokens)
+    return cost + usage.extra_cost_usd

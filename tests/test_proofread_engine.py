@@ -456,3 +456,29 @@ def test_a_report_path_may_not_be_a_link_to_a_subtitle(source_path, translated_p
                 "fi",
                 report_for=translated_path,
             )
+
+
+def test_compute_cost_adds_the_declined_attempts():
+    from srtranslator.proofread import cost
+    from srtranslator.proofread.models import BackendUsage
+
+    usage = BackendUsage(prompt_tokens=1_000_000, extra_cost_usd=0.05)
+    assert cost.compute_cost(usage, "claude-sonnet-5") == pytest.approx(2.05)
+
+
+def test_haiku_bills_a_prompt_over_100k_tokens_at_five_times_its_rates():
+    from srtranslator.proofread import cost
+    from srtranslator.proofread.models import BackendUsage
+
+    usage = BackendUsage(prompt_tokens=120_000, output_tokens=14_000)
+    assert cost.compute_cost(usage, "claude-haiku-5-5") == pytest.approx(0.095)
+    assert cost.compute_cost(
+        BackendUsage(prompt_tokens=90_000, output_tokens=14_000), "claude-haiku-5-5"
+    ) == pytest.approx(0.016)
+
+    long = cost.estimate("x" * 480_000, "claude-haiku-5-5", source_lang="en")
+    short = cost.estimate("x" * 320_000, "claude-haiku-5-5", source_lang="en")
+    assert long.cost_usd is not None and short.cost_usd is not None
+    per_token_long = long.cost_usd / (long.prompt_tokens * 0.10 + long.output_tokens * 0.50)
+    per_token_short = short.cost_usd / (short.prompt_tokens * 0.10 + short.output_tokens * 0.50)
+    assert per_token_long == pytest.approx(5 * per_token_short)
