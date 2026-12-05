@@ -184,3 +184,15 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   `srtranslator-trans` does not pass it (Q2.6). `deepl` 2.0.0's `TextResult` has the attribute, so
   the version line prints on the current lock. README gained the flag in the docs PR. Built by
   Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 1; cold Opus review LGTM.
+
+## 2026-12-05: E4.7 Cover tag_handling_version in the DeepL contract test (PR #13)
+
+- [E4.7][desk][batch] In `tests/test_deepl_contract.py`, build the `DeeplApi` with
+  `tag_handling_version` set as well, so the keyword check covers the key Q2.5 added after the test
+  was written. Gate: `make check && make test`, and the test fails when the request key is renamed.
+- Evidence: `make check && make test` (299 passed), `uv run --with 'deepl==1.33.0' pytest
+  tests/test_deepl_contract.py` (2 passed) and CI on PR #13. Renaming the key in
+  `_request_kwargs` made the test fail, in the main session's run and the reviewer's.
+- Resolution: the test also asserts that every optional request key is produced, so a key that
+  goes missing fails it too. Written by `/ship:roadmap-batch` batch 1 as a follow-up of E4.2 and
+  Q2.5; built by Gemini 4 Neon (T3) in batch 2; cold Opus review LGTM.
