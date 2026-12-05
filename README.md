@@ -375,6 +375,7 @@ Install the `proofread` extra, then point the stage at Gemini. Vertex AI with ap
 default credentials is used when `GEMINI_USE_VERTEX` is set, otherwise an API key. Claude is
 the other reviewer: `--proofread-backend claude` reads `CLAUDE_API_KEY`, then
 `ANTHROPIC_API_KEY`, and defaults to `claude-sonnet-5-5` at medium effort.
+A `claude-` name in `SRTRANSLATOR_PROOFREAD_MODEL` replaces that default model.
 
 ```bash
 # Vertex AI

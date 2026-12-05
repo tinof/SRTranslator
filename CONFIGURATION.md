@@ -208,12 +208,13 @@ export GEMINI_API_KEY=...
 | `GOOGLE_CLOUD_PROJECT` | Vertex project, required when using Vertex |
 | `GOOGLE_CLOUD_LOCATION` | Vertex location. Default: `global` |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Gemini Developer API key, used when Vertex is off |
-| `SRTRANSLATOR_PROOFREAD_MODEL` | Reviewing model. Default: `gemini-3.8-flash` |
+| `SRTRANSLATOR_PROOFREAD_MODEL` | Reviewing model. Default: `gemini-3.8-flash`. Claude uses it only for a `claude-` name |
 | `GEMINI_THINKING_LEVEL` | `low`, `medium` or `high`. Default: `medium` |
 | `CLAUDE_API_KEY` / `ANTHROPIC_API_KEY` | Claude API key for `--proofread-backend claude`, read in that order |
 
-The Gemini variables do not apply to Claude. Its defaults are `claude-sonnet-5-5` and effort
-`medium`, and `--proofread-model` and `--proofread-thinking` override them. The request uses
+The other Gemini variables do not apply to Claude. Its default model is
+`SRTRANSLATOR_PROOFREAD_MODEL` when that names a `claude-` model, else `claude-sonnet-5-5`.
+Its default effort is `medium`. `--proofread-model` and `--proofread-thinking` override both. The request uses
 structured output and Anthropic's server-side refusal fallback (`fallbacks: "default"`), so a
 declined review can be finished by another Claude model; the report then names that model.
 
@@ -404,6 +405,11 @@ See the README.
 - Rates verified September 2026 and scheduled to double on 1 January 2027
 - On `claude-sonnet-5-5` the guard's estimate is about $0.18 to $0.19 per episode, because it
   assumes 14,000 output tokens at $10 per million; no run has been measured yet
+- `claude-haiku-5-5` bills a prompt over 100,000 tokens at five times its rates; the estimate
+  and the report apply that
+- When Claude's server-side fallback finishes a declined review, the declined attempts are added
+  to the reported cost at their own model's rates. Not every decline is billed, so this can
+  over-state the cost
 
 ### Chunking Strategy
 - `deepl-api`: up to 5000 characters and 50 cues per request
