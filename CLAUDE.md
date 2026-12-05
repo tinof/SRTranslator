@@ -38,6 +38,9 @@ Two console scripts (`[project.scripts]` in `pyproject.toml`):
   directories in episode order, and calls `__main__.main()` in-process with `deepl-api`,
   `--filter-sdh --merge-fragments --wrap-limit 42` and the target's instruction preset. It
   reads the key from `DEEPL_API_KEY` only and never puts it on a command line.
+  `--defer-proofread STATE` skips the AI review and writes the pre-wrap cues to `STATE`;
+  `--polish STATE --output OUT` reviews that state later, then wraps and runs the fixer
+  again (`polish.py`, `finishing.py`). `--polish` needs no DeepL key.
 
 ### Used by the Stremio subtitles add-on
 
@@ -63,6 +66,10 @@ engine runs the command named by `TRANSLATE_BIN` as `<bin> -s <source> [-l <targ
 - Keep the `srtranslator-trans` interface stable. The add-on relies on `-s` and `-l`, the
   exit status, the output name `<name>.<lang>.srt`, and a `*.proofread.json` report in the
   output's directory (it globs for it). On failure it shows stdout and stderr to the user.
+- The deferred review is part of the same interface: `--defer-proofread STATE` and
+  `--polish STATE --output OUT [--proofread-backend/-model/-thinking]`. `--polish` always
+  writes `OUT.proofread.json`, writes `OUT` only when a patch applied and the fixer
+  succeeded, and exits 0 on a verdict, 1 on a failure. `anthropic` is already in the image.
 
 ## Project Structure
 
@@ -72,6 +79,8 @@ SRTranslator/
 │   ├── __init__.py
 │   ├── __main__.py         # CLI entry point (srtranslator)
 │   ├── trans_cli.py        # srtranslator-trans: Plex-style names, MKV extraction, batches
+│   ├── finishing.py        # Wrap, save and fix-finnish-subs, shared by both runs
+│   ├── polish.py           # Deferred review: state file, --polish run
 │   ├── srt_file.py         # SRT subtitle handling, request planning, context, checks
 │   ├── preprocess.py       # Decoding, markup and italics, SDH filter, fragment merging
 │   ├── presets.py          # DeepL custom-instruction presets (only "fi")
@@ -86,7 +95,7 @@ SRTranslator/
 │   │   ├── engine.py       # Orchestration, cost guard, batching, report
 │   │   ├── cost.py         # Token estimate and price table
 │   │   ├── report.py       # <output>.proofread.json
-│   │   └── backends/       # base protocol, gemini (google-genai), fake (tests)
+│   │   └── backends/       # base protocol, gemini (google-genai), claude (anthropic), fake (tests)
 │   └── translators/        # Translator implementations
 │       ├── base.py         # Abstract base class
 │       ├── deepl_api.py    # Official DeepL API
@@ -166,7 +175,7 @@ Built-in translators:
 ## AI proof-reading (`proofread/`)
 
 An optional stage that reads the whole programme in both languages and corrects only cues
-whose meaning came out wrong. Install with the `proofread` extra (`google-genai`, `pydantic`).
+whose meaning came out wrong. Install with the `proofread` extra (`google-genai`, `anthropic`, `pydantic`).
 
 **Where it runs.** `__main__.main()` calls it after `sub.translate()` and before
 `postprocess()`. At that point `sub.content` is one line per cue and `sub.raw_contents` still
@@ -174,8 +183,10 @@ holds the source text, so both languages are available and layout has not been d
 The order is: translate, proof-read, wrap, save, `fix-finnish-subs` (Finnish targets only).
 
 **How it is turned on.** Tri-state. `--proofread` forces it on and errors if it cannot run,
-`--no-proofread` forces it off, and with neither it runs when `google-genai` imports and
-Gemini credentials are in the environment.
+`--no-proofread` forces it off, and with neither it runs when the SDK of the chosen
+`--proofread-backend` imports and its credentials are set: Gemini (the default) needs
+`google-genai` and Gemini credentials, Claude needs `anthropic` and `CLAUDE_API_KEY` or
+`ANTHROPIC_API_KEY`.
 
 **Patches are identified by cue id, never by position**, and every one must quote the text it
 is replacing. That precondition is what makes the stage safe: a model that mixed up two cues
