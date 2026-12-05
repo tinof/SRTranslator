@@ -227,9 +227,10 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - [Q4.3][desk][batch] Add `--style-profile` in `srtranslator/__main__.py` and
   `srtranslator/translators/deepl_api.py`, and let `srtranslator/trans_cli.py` read it from
   `DEEPL_STYLE_PROFILE`. When it is set, send `style_profile` and leave out `custom_instructions`,
-  the glossary, the style rule and the translation memory, with one warning that names what was
-  left out. Gate: `make check && make test`, with tests on the request arguments with and without
-  the profile and a `tests/test_cli_deepl.py` case for the variable. Needs: Q4.1, E4.2.
+  the glossary, the style rule, the translation memory and its threshold, with one warning that
+  names what was left out. Gate: `make check && make test`, with tests on the request arguments
+  with and without the profile, one of them with a translation memory and a threshold configured,
+  and a `tests/test_cli_deepl.py` case for the variable. Needs: Q4.1, E4.2.
 
 ### Q5: Programme metadata as DeepL context
 
