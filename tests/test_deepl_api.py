@@ -281,3 +281,55 @@ def test_missing_tag_handling_version_attribute_logs_nothing(fake_client, monkey
         translator.translate_single("one", "en", "fi")
 
     assert not any("tag handling version" in r.message.lower() for r in caplog.records)
+
+
+def test_style_rule_sent_when_set(fake_client):
+    DeeplApi("key", style_rule="sr-123").translate_single("Hello", "auto", "fi")
+
+    call = fake_client[0].calls[0]
+    assert call["style_rule"] == "sr-123"
+    assert "translation_memory" not in call
+    assert "translation_memory_threshold" not in call
+
+
+def test_translation_memory_sent_when_set(fake_client):
+    DeeplApi("key", translation_memory="tm-123").translate_single("Hello", "auto", "fi")
+
+    call = fake_client[0].calls[0]
+    assert call["translation_memory"] == "tm-123"
+    assert "style_rule" not in call
+    assert "translation_memory_threshold" not in call
+
+
+@pytest.mark.parametrize("threshold", [0, 75, 100])
+def test_translation_memory_threshold_sent_when_set(fake_client, threshold):
+    translator = DeeplApi(
+        "key",
+        translation_memory="tm-123",
+        translation_memory_threshold=threshold,
+    )
+    translator.translate_single("Hello", "en", "fi")
+
+    call = fake_client[0].calls[0]
+    assert call["translation_memory"] == "tm-123"
+    assert call["translation_memory_threshold"] == threshold
+
+
+def test_style_rule_and_translation_memory_omitted_when_unset(fake_client):
+    DeeplApi("key").translate_single("Hello", "en", "fi")
+
+    call = fake_client[0].calls[0]
+    assert "style_rule" not in call
+    assert "translation_memory" not in call
+    assert "translation_memory_threshold" not in call
+
+
+def test_translation_memory_threshold_without_memory_rejected(fake_client):
+    with pytest.raises(ValueError, match="translation_memory"):
+        DeeplApi("key", translation_memory_threshold=80)
+
+
+@pytest.mark.parametrize("threshold", [-1, 101])
+def test_translation_memory_threshold_out_of_range_rejected(fake_client, threshold):
+    with pytest.raises(ValueError, match="0 and 100"):
+        DeeplApi("key", translation_memory="tm-123", translation_memory_threshold=threshold)

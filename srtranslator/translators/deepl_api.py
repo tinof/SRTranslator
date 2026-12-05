@@ -53,6 +53,9 @@ class DeeplApi(Translator):
         custom_instructions: list[str] | None = None,
         glossary_id: str | None = None,
         tag_handling_version: str | None = None,
+        style_rule: str | None = None,
+        translation_memory: str | None = None,
+        translation_memory_threshold: int | None = None,
     ):
         if custom_instructions:
             if len(custom_instructions) > MAX_CUSTOM_INSTRUCTIONS:
@@ -66,6 +69,14 @@ class DeeplApi(Translator):
                     f"{MAX_CUSTOM_INSTRUCTION_CHARS} characters."
                 )
 
+        if translation_memory_threshold is not None:
+            if not translation_memory:
+                raise ValueError("translation_memory_threshold requires translation_memory.")
+            if isinstance(translation_memory_threshold, bool) or not (
+                0 <= translation_memory_threshold <= 100
+            ):
+                raise ValueError("translation_memory_threshold must be between 0 and 100.")
+
         self.translator = deepl.DeepLClient(api_key)
         self.context = context
         self.model_type = model_type
@@ -75,6 +86,9 @@ class DeeplApi(Translator):
         self.split_sentences = split_sentences
         self.custom_instructions = custom_instructions
         self.glossary_id = glossary_id
+        self.style_rule = style_rule
+        self.translation_memory = translation_memory
+        self.translation_memory_threshold = translation_memory_threshold
         self.billed_characters = 0
         self.logged_model_type = False  # Only log once
         self.logged_tag_handling_version = False  # Only log once
@@ -117,6 +131,13 @@ class DeeplApi(Translator):
         # source language with it. Under auto-detection it is left out.
         if self.glossary_id and kwargs["source_lang"]:
             kwargs["glossary"] = self.glossary_id
+
+        if self.style_rule:
+            kwargs["style_rule"] = self.style_rule
+        if self.translation_memory:
+            kwargs["translation_memory"] = self.translation_memory
+        if self.translation_memory_threshold is not None:
+            kwargs["translation_memory_threshold"] = self.translation_memory_threshold
 
         return kwargs
 

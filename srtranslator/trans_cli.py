@@ -241,8 +241,9 @@ def build_srtranslator_argv(
     """Arguments for the srtranslator pipeline, without the API key.
 
     Forwards ``SRTRANSLATOR_CONTEXT`` as ``--context`` when non-blank (capped at
-    ``MAX_CONTEXT_CHARS``). With ``state_path`` the review is skipped and its
-    state saved there instead, for a later --polish run.
+    ``MAX_CONTEXT_CHARS``), and ``DEEPL_STYLE_RULE`` / ``DEEPL_TRANSLATION_MEMORY``
+    as ``--style-rule`` / ``--translation-memory`` when non-blank. With ``state_path``
+    the review is skipped and its state saved there instead, for a later --polish run.
     """
     argv = [
         str(srt_file),
@@ -264,6 +265,12 @@ def build_srtranslator_argv(
     if context:
         # One token, so a value that starts with "-" is not read as an option.
         argv.append(f"--context={context[:MAX_CONTEXT_CHARS]}")
+    style_rule = os.environ.get("DEEPL_STYLE_RULE", "").strip()
+    if style_rule:
+        argv.append(f"--style-rule={style_rule}")
+    translation_memory = os.environ.get("DEEPL_TRANSLATION_MEMORY", "").strip()
+    if translation_memory:
+        argv.append(f"--translation-memory={translation_memory}")
     if state_path:
         argv += ["--no-proofread", "--proofread-state", str(state_path)]
     return argv

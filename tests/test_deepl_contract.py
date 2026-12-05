@@ -18,6 +18,9 @@ def test_request_kwargs_match_deepl_translate_text_signature():
         split_sentences="nonewlines",
         custom_instructions=["Keep character names untranslated"],
         glossary_id="glossary-123",
+        style_rule="style-rule-123",
+        translation_memory="tm-123",
+        translation_memory_threshold=80,
     )
 
     kwargs = translator._request_kwargs("EN", "FI", context="Chunk context")
@@ -41,6 +44,9 @@ def test_request_kwargs_match_deepl_translate_text_signature():
         "split_sentences",
         "custom_instructions",
         "glossary",
+        "style_rule",
+        "translation_memory",
+        "translation_memory_threshold",
     }
     unknown = set(kwargs) - accepted
     assert not unknown, f"DeeplApi._request_kwargs produced unknown keys: {sorted(unknown)}"

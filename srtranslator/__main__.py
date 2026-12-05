@@ -237,6 +237,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--style-rule",
+        type=str,
+        metavar="ID",
+        default=None,
+        help="DeepL style rule ID to apply (only for deepl-api)",
+    )
+
+    parser.add_argument(
+        "--translation-memory",
+        type=str,
+        metavar="ID",
+        default=None,
+        help="DeepL translation memory ID to apply (only for deepl-api)",
+    )
+
+    parser.add_argument(
+        "--translation-memory-threshold",
+        type=int,
+        metavar="N",
+        default=None,
+        help=(
+            "Minimum similarity percentage (0-100) for --translation-memory (only for deepl-api)"
+        ),
+    )
+
+    parser.add_argument(
         "--no-external-fixer",
         action="store_true",
         help="Disable running fix-finnish-subs after translation",
@@ -610,10 +636,28 @@ def main(argv: list[str] | None = None) -> int:
             translator_args["glossary_id"] = args.glossary_id
         if args.tag_handling_version:
             translator_args["tag_handling_version"] = args.tag_handling_version
-    elif instructions or args.glossary_id or args.tag_handling_version:
+        if args.style_rule:
+            translator_args["style_rule"] = args.style_rule
+        if args.translation_memory:
+            translator_args["translation_memory"] = args.translation_memory
+        if args.translation_memory_threshold is not None:
+            if not args.translation_memory:
+                parser.error("--translation-memory-threshold requires --translation-memory")
+            if not (0 <= args.translation_memory_threshold <= 100):
+                parser.error("--translation-memory-threshold must be between 0 and 100")
+            translator_args["translation_memory_threshold"] = args.translation_memory_threshold
+    elif (
+        instructions
+        or args.glossary_id
+        or args.tag_handling_version
+        or args.style_rule is not None
+        or args.translation_memory is not None
+        or args.translation_memory_threshold is not None
+    ):
         parser.error(
-            "--instruction, --instruction-preset, --glossary-id and "
-            "--tag-handling-version need the deepl-api translator"
+            "--instruction, --instruction-preset, --glossary-id, --tag-handling-version, "
+            "--style-rule, --translation-memory and --translation-memory-threshold need "
+            "the deepl-api translator"
         )
 
     try:
