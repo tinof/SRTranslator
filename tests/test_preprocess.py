@@ -179,6 +179,38 @@ def test_utf8_with_one_broken_byte_keeps_its_letters():
     assert preprocess.decode_subtitle_bytes(raw).startswith("Hyvää päivää ystävä")
 
 
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        "1\r\n00:00:01,000 --> 00:00:02,000\r\nHyvää päivää\r\n",
+        "1\r\n00:00:01,000 --> 00:00:02,000\r\nHello there\r\n",
+    ],
+)
+def test_decode_bomless_utf16(encoding, body):
+    raw = body.encode(encoding)
+    assert not raw.startswith((b"\xff\xfe", b"\xfe\xff"))
+    decoded = preprocess.decode_subtitle_bytes(raw)
+    assert decoded == body
+    assert "\x00" not in decoded
+
+
+def test_decode_bomless_utf16_invalid_surrogate_falls_through():
+    # Looks like UTF-16-LE (odd NULs), but carries an unpaired high surrogate (0xD800).
+    raw = "1\r\n00:00:01,000 --> 00:00:02,000\r\n".encode("utf-16-le") + b"\x00\xd8"
+    assert preprocess._bomless_utf16_encoding(raw) == "utf-16-le"
+    assert isinstance(preprocess.decode_subtitle_bytes(raw), str)
+
+
+def test_bomless_utf16_ignores_short_odd_and_symmetric_nul_inputs():
+    assert preprocess._bomless_utf16_encoding(b"") is None
+    assert preprocess._bomless_utf16_encoding(b"a\x00") is None
+    assert preprocess._bomless_utf16_encoding(b"a\x00b\x00c") is None
+    assert preprocess._bomless_utf16_encoding(b"\x00" * 16) is None
+    utf32_le = "1\n00:00:01,000 --> 00:00:02,000\nHyvää\n".encode("utf-32-le")
+    assert preprocess._bomless_utf16_encoding(utf32_le) is None
+
+
 def test_dialogue_between_two_sound_effects_survives():
     assert filtered("[door slams] I'm here. [gunshot]") == ["I'm here."]
     assert filtered("Hey (laughs) you (sighs) there") == ["Hey you there"]
