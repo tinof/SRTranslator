@@ -7,10 +7,18 @@ from srtranslator.translators.deepl_api import DeeplApi
 
 
 class FakeTextResult:
-    def __init__(self, text, billed_characters=0, model_type_used=None):
+    def __init__(
+        self,
+        text,
+        billed_characters=0,
+        model_type_used=None,
+        tag_handling_version=None,
+    ):
         self.text = text
         self.billed_characters = billed_characters
         self.model_type_used = model_type_used
+        if tag_handling_version is not None:
+            self.tag_handling_version = tag_handling_version
 
 
 class FakeClient:
@@ -20,12 +28,13 @@ class FakeClient:
 
     def translate_text(self, text, **kwargs):
         self.calls.append({"text": text, **kwargs})
+        tag_version = kwargs.get("tag_handling_version")
         if isinstance(text, list):
             return [
-                FakeTextResult(f"translated {item}", len(item), "quality_optimized")
+                FakeTextResult(f"translated {item}", len(item), "quality_optimized", tag_version)
                 for item in text
             ]
-        return FakeTextResult(f"translated {text}", len(text), "quality_optimized")
+        return FakeTextResult(f"translated {text}", len(text), "quality_optimized", tag_version)
 
 
 @pytest.fixture
@@ -230,3 +239,45 @@ def test_translate_single_skips_empty_or_whitespace_text(fake_client, text):
 
     assert result == text
     assert fake_client[0].calls == []
+
+
+def test_tag_handling_version_sent_when_set(fake_client):
+    DeeplApi("key", tag_handling_version="v2").translate_single("Hello", "en", "fi")
+
+    assert fake_client[0].calls[0]["tag_handling_version"] == "v2"
+
+
+def test_tag_handling_version_omitted_when_unset(fake_client):
+    DeeplApi("key").translate_single("Hello", "en", "fi")
+
+    assert "tag_handling_version" not in fake_client[0].calls[0]
+
+
+def test_tag_handling_version_logged_once(fake_client, caplog):
+    translator = DeeplApi("key", tag_handling_version="v2")
+
+    with caplog.at_level(logging.INFO, logger="srtranslator"):
+        translator.translate_single("one", "en", "fi")
+        translator.translate_single("two", "en", "fi")
+
+    version_records = [
+        r.message for r in caplog.records if "DeepL tag handling version" in r.message
+    ]
+    assert version_records == ["DeepL tag handling version used: v2"]
+
+
+def test_missing_tag_handling_version_attribute_logs_nothing(fake_client, monkeypatch, caplog):
+    """Older deepl TextResult objects do not have a tag_handling_version attribute."""
+    monkeypatch.setattr(
+        FakeClient,
+        "translate_text",
+        lambda self, text, **kwargs: FakeTextResult(
+            f"translated {text}", len(text), "quality_optimized"
+        ),
+    )
+    translator = DeeplApi("key", tag_handling_version="v2")
+
+    with caplog.at_level(logging.INFO, logger="srtranslator"):
+        translator.translate_single("one", "en", "fi")
+
+    assert not any("tag handling version" in r.message.lower() for r in caplog.records)

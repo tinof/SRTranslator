@@ -226,6 +226,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--tag-handling-version",
+        type=str,
+        choices=["v1", "v2"],
+        default=None,
+        help=(
+            "DeepL tag handling algorithm version (only for deepl-api). v2 is "
+            "DeepL's reworked XML tag algorithm; omit to use the account default"
+        ),
+    )
+
+    parser.add_argument(
         "--no-external-fixer",
         action="store_true",
         help="Disable running fix-finnish-subs after translation",
@@ -596,9 +607,12 @@ def main(argv: list[str] | None = None) -> int:
             translator_args["custom_instructions"] = instructions
         if args.glossary_id:
             translator_args["glossary_id"] = args.glossary_id
-    elif instructions or args.glossary_id:
+        if args.tag_handling_version:
+            translator_args["tag_handling_version"] = args.tag_handling_version
+    elif instructions or args.glossary_id or args.tag_handling_version:
         parser.error(
-            "--instruction, --instruction-preset and --glossary-id need the deepl-api translator"
+            "--instruction, --instruction-preset, --glossary-id and "
+            "--tag-handling-version need the deepl-api translator"
         )
 
     try:

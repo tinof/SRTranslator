@@ -90,6 +90,26 @@ def test_glossary_id_is_passed_through(source_file, fixer_calls, monkeypatch):
     assert CapturingTranslator.built["glossary_id"] == "g-123"
 
 
+def test_tag_handling_version_is_passed_through(source_file, fixer_calls, monkeypatch):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    assert run(source_file, "--tag-handling-version", "v2") == 0
+    assert CapturingTranslator.built["tag_handling_version"] == "v2"
+
+
+def test_tag_handling_version_is_omitted_by_default(source_file, fixer_calls, monkeypatch):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    assert run(source_file) == 0
+    assert "tag_handling_version" not in CapturingTranslator.built
+
+
+def test_tag_handling_version_rejected_for_other_translators(source_file, capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main([str(source_file), "-t", "deepl-scrap", "--tag-handling-version", "v2"])
+
+    assert exc_info.value.code == 2
+    assert "--tag-handling-version" in capsys.readouterr().err
+
+
 def test_output_path_and_finnish_fixer(source_file, fixer_calls, monkeypatch, tmp_path):
     monkeypatch.setenv("DEEPL_API_KEY", "k")
     out = tmp_path / "movie.fi.srt"
