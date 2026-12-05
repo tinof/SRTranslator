@@ -121,6 +121,8 @@ Without `--output` the translation is written to `<input>_<dest-lang>.<ext>`.
 are placed before any `--instruction`, and the total is still limited to 10. `fi` is the only
 preset. `--glossary-id` applies a DeepL glossary; it is ignored when the source language is
 `auto`, because a glossary belongs to a language pair.
+`--tag-handling-version v1|v2` asks DeepL for its old or its reworked XML tag algorithm; without
+it the request leaves the choice to the account default.
 
 `fix-finnish-subs` runs after saving only when the target language is Finnish. It is called
 with `--no-ai-review --width-limit 42 --max-cps 17 --cps-target 15` and writes its report to
@@ -137,8 +139,8 @@ usage: srtranslator [-h] [-i SRC_LANG] [-o DEST_LANG] [-v] [-vv] [-s] [-w WRAP_L
                     [--context CONTEXT]
                     [--model-type {quality_optimized,latency_optimized,prefer_quality_optimized}]
                     [--instruction TEXT] [--instruction-preset LANG] [--glossary-id ID]
-                    [--no-external-fixer] [--proofread] [--no-proofread] [--proofread-only]
-                    [--source PATH] [--proofread-model NAME]
+                    [--tag-handling-version {v1,v2}] [--no-external-fixer] [--proofread]
+                    [--no-proofread] [--proofread-only] [--source PATH] [--proofread-model NAME]
                     [--proofread-thinking {low,medium,high}]
                     [--proofread-min-severity {minor,major,critical}]
                     [--proofread-max-change FRACTION] [--proofread-max-cost USD]
@@ -194,6 +196,9 @@ options:
                         for deepl-api). Available: fi
   --glossary-id ID      DeepL glossary to apply (only for deepl-api). Ignored when the source
                         language is auto, because DeepL needs the language pair
+  --tag-handling-version {v1,v2}
+                        DeepL tag handling algorithm version (only for deepl-api). v2 is DeepL's
+                        reworked XML tag algorithm; omit to use the account default
   --no-external-fixer   Disable running fix-finnish-subs after translation
 
 AI proof-reading:
