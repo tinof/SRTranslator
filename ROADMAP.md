@@ -61,7 +61,7 @@ same item stay startable. `/ship:roadmap-next` reads this list; remove an entry 
   subtitles where they exist, under `/home/ubuntu/srtranslator-eval/`.
 - **Q1.3, Q2.2, Q2.6, Q3.3, Q4.2, Q5.2, A2.1: paid comparison runs.** Each needs a live DeepL or
   Gemini run and the owner's blind reading.
-- **A1.2: set the proof-read env in the add-on.** After A1.1 lands.
+- **A1.2: set the proof-read env in the add-on.**
 - **A3.2: three add-on DeepL runs with kept reports.** After A3.1 lands and the add-on keeps
   each job's `.proofread.json`.
 - **E4.3: one live DeepL run on the 2.0.0 lock.** About 1,000 billed characters.
@@ -232,17 +232,15 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### Q5: Programme metadata as DeepL context
 
-- **Status:** Open.
+- **Status:** Open; `srtranslator-trans` passes `SRTRANSLATOR_CONTEXT` as `--context` (Q5.1, in
+  the log); whether the add-on sets it waits on Q5.2.
 - yeager/kodi-subtitle-translator sends one line such as `TV series: <name> | Season 1, Episode 2 |
   Genre: <genre> | <plot, 150 characters>` as DeepL's `context` (`lib/translators.py:60-83` and
   `:224-227` at `520fd38`). Here `--context` exists (`srtranslator/__main__.py:175`) and `DeeplApi`
-  puts it before the dialogue context, but `srtranslator-trans` never sets it. Context is not billed.
+  puts it before the dialogue context; `srtranslator-trans` sets it from `SRTRANSLATOR_CONTEXT`.
+  Context is not billed.
 - The add-on knows the title of each job; this repo sees only a file name. An environment variable
   leaves the add-on's call `<bin> -s <source> [-l <target>] <file>` unchanged.
-- [Q5.1][desk][batch] In `srtranslator/trans_cli.py`, read `SRTRANSLATOR_CONTEXT` and pass its text,
-  cut to 2,000 characters, as `--context`; unset or blank leaves the argv as it is now. Gate: `make
-  check && make test`, with `tests/test_cli_deepl.py` cases for a set, an unset and an over-long
-  value.
 - [Q5.2][owner][deepl][reassess] Run the Q1.1 set with and without a context line (title, genre and
   two sentences of plot), and score both with Q1.2 and a blind read of 30 cues per file. Gate: the
   comparison in the log and the owner's decision whether the add-on sets the variable for each job.
@@ -252,19 +250,12 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### A1: Proof-read settings in the add-on
 
-- **Status:** Open.
+- **Status:** Open; `SRTRANSLATOR_PROOFREAD_THINKING` sets the Gemini proof-read's level ahead of
+  `GEMINI_THINKING_LEVEL` (A1.1, in the log); the add-on does not set it yet (A1.2).
 - `srtranslator-trans` inherits the add-on's environment, where `GEMINI_THINKING_LEVEL=low` is set
-  for transubs; `default_thinking_level()` reads that variable
-  (`srtranslator/proofread/backends/gemini.py:76`), so the add-on's proof-read likely runs at `low`,
-  not the `medium` default (`gemini.py:21`).
-- **Status (batch 2, 2026-12-05):** A1.1 is built on the local branch
-  `feat/a1-1-proofread-thinking-env` (head `2b7b037`), resumed 1. The report already had the keys
-  `model` and `thinking_level`, so no key was added. Open finding: the `CONFIGURATION.md` table
-  lacked `SRTRANSLATOR_PROOFREAD_THINKING`; fixed in `2b7b037`, the fix is not yet reviewed.
-- [A1.1][desk][batch] Read `SRTRANSLATOR_PROOFREAD_THINKING` before `GEMINI_THINKING_LEVEL` in
-  `srtranslator/proofread/backends/gemini.py`, log the model and thinking level actually used, and
-  add both to the report (`srtranslator/proofread/report.py`, new keys only). Gate: `make check &&
-  make test`, with tests in `tests/test_proofread_gemini.py` for the precedence and the report keys.
+  for transubs; while `SRTRANSLATOR_PROOFREAD_THINKING` is unset, `default_thinking_level()`
+  falls back to it (`srtranslator/proofread/backends/gemini.py:76-81`), so the add-on's
+  proof-read still runs at `low`.
 - [A1.2][owner] Set `SRTRANSLATOR_PROOFREAD_THINKING` in the add-on's `.env`, restart `stremio-addon`, and run one DeepL job. Gate: its
   `.proofread.json` shows the chosen level. Needs: A1.1.
 

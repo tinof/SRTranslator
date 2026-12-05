@@ -196,3 +196,35 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
 - Resolution: the test also asserts that every optional request key is produced, so a key that
   goes missing fails it too. Written by `/ship:roadmap-batch` batch 1 as a follow-up of E4.2 and
   Q2.5; built by Gemini 4 Neon (T3) in batch 2; cold Opus review LGTM.
+
+## 2026-12-05: A1.1 Let SRTRANSLATOR_PROOFREAD_THINKING set the proof-read thinking level (PR #15)
+
+- [A1.1][desk][batch] Read `SRTRANSLATOR_PROOFREAD_THINKING` before `GEMINI_THINKING_LEVEL` in
+  `srtranslator/proofread/backends/gemini.py`, log the model and thinking level actually used, and
+  add both to the report (`srtranslator/proofread/report.py`, new keys only). Gate: `make check &&
+  make test`, with tests in `tests/test_proofread_gemini.py` for the precedence and the report keys.
+- Evidence: `make check && make test` (308 passed) and CI on PR #15. Precedence and blank-value
+  tests in `tests/test_proofread_gemini.py`; `test_proofread_thinking_env_reaches_report_and_info_log`
+  in `tests/test_proofread_cli.py` runs the fake backend, which takes Gemini's defaults, and
+  checks the report keys and the INFO line. The reviewer saw the four new tests fail on
+  `origin/master`.
+- Resolution: the report already had `model` and `thinking_level`, so `report.py` did not change;
+  the step text predated that. Blank values fall through to the next source. The review found two
+  P2 doc gaps: the `--proofread-thinking` help (fixed by an Opus fix round, with README) and the
+  `CONFIGURATION.md` table (fixed by the main session). Built by Gemini 4 Neon (T3) in
+  `/ship:roadmap-batch` batch 2, kept open for its last fix, reviewed again and merged in batch 3
+  (resumed 1); cold Opus review LGTM.
+
+## 2026-12-05: Q5.1 Pass SRTRANSLATOR_CONTEXT to DeepL from srtranslator-trans (PR #16)
+
+- [Q5.1][desk][batch] In `srtranslator/trans_cli.py`, read `SRTRANSLATOR_CONTEXT` and pass its text,
+  cut to 2,000 characters, as `--context`; unset or blank leaves the argv as it is now. Gate: `make
+  check && make test`, with `tests/test_cli_deepl.py` cases for a set, an unset and an over-long
+  value.
+- Evidence: `make check && make test` (307 passed) and CI on PR #16. `tests/test_cli_deepl.py`
+  covers a set, blank, over-long, deferred-proofread and dash-led value.
+- Resolution: the value travels as one `--context=<text>` token. The review found that a one-word
+  value starting with `-` made argparse exit 2 when it was a separate token; an Opus fix round
+  changed that, and the re-review was LGTM. The README's `srtranslator-trans` section gained the
+  variable in the docs PR. Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 3.
+
