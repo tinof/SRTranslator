@@ -1,0 +1,58 @@
+"""Contract tests against the installed deepl library (no network calls)."""
+
+import inspect
+
+import deepl
+
+from srtranslator.translators.deepl_api import DeeplApi
+
+
+def test_request_kwargs_match_deepl_translate_text_signature():
+    translator = DeeplApi(
+        "test-key",
+        context="Global context",
+        model_type="quality_optimized",
+        preserve_formatting=True,
+        tag_handling="xml",
+        split_sentences="nonewlines",
+        custom_instructions=["Keep character names untranslated"],
+        glossary_id="glossary-123",
+    )
+
+    kwargs = translator._request_kwargs("EN", "FI", context="Chunk context")
+    sig = inspect.signature(deepl.DeepLClient.translate_text)
+    accepted = {
+        name
+        for name, param in sig.parameters.items()
+        if param.kind
+        in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        )
+        and name not in {"self", "text"}
+    }
+
+    assert kwargs
+    unknown = set(kwargs) - accepted
+    assert not unknown, f"DeeplApi._request_kwargs produced unknown keys: {sorted(unknown)}"
+    sig.bind(translator.translator, ["Hello"], **kwargs)
+    sig.bind(translator.translator, "Hello", **kwargs)
+
+
+def test_text_result_exposes_billed_characters_and_model_type_used():
+    result = deepl.TextResult(
+        "Hei",
+        "EN",
+        billed_characters=5,
+        model_type_used="quality_optimized",
+    )
+
+    assert result.text == "Hei"
+    assert result.detected_source_lang == "EN"
+    assert result.billed_characters == 5
+    assert result.model_type_used == "quality_optimized"
+
+    translator = DeeplApi("test-key")
+    translator._record_result(result)
+    assert translator.billed_characters == 5
+    assert translator.logged_model_type is True
