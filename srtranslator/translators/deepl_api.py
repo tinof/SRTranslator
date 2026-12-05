@@ -140,6 +140,8 @@ class DeeplApi(Translator):
         destination_language: str,
         context: str | None = None,
     ):
+        if not text.strip():
+            return text
         result = self.translator.translate_text(
             self._to_request_text(text),
             **self._request_kwargs(source_language, destination_language, context),
@@ -154,18 +156,24 @@ class DeeplApi(Translator):
         destination_language: str,
         context: str | None = None,
     ):
-        # DeepL takes a list natively, up to max_items texts per request. SrtFile
-        # plans its requests within that; any other caller (AssFile) is split here.
+        # DeepL takes a list natively, up to max_items texts per request, and
+        # rejects empty strings in the list. SrtFile plans its requests within
+        # max_items; any other caller (AssFile) is split here.
+        translated: list[str] = list(text)
+        indices = [i for i, item in enumerate(text) if item.strip()]
+        if not indices:
+            return translated
+
         kwargs = self._request_kwargs(source_language, destination_language, context)
-        translated: list[str] = []
-        for start in range(0, len(text), self.max_items):
+        for start in range(0, len(indices), self.max_items):
+            chunk_indices = indices[start : start + self.max_items]
             results = self.translator.translate_text(
-                [self._to_request_text(item) for item in text[start : start + self.max_items]],
+                [self._to_request_text(text[i]) for i in chunk_indices],
                 **kwargs,
             )
-            for result in results:
+            for idx, result in zip(chunk_indices, results, strict=True):
                 self._record_result(result)
-                translated.append(self._from_result_text(result.text))
+                translated[idx] = self._from_result_text(result.text)
         return translated
 
     def quit(self) -> None:
