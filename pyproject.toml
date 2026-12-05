@@ -41,8 +41,11 @@ dependencies = [
 
 [project.optional-dependencies]
 # Bilingual AI proof-reading. 1.61 is the version verified to carry
-# ThinkingConfig.thinking_level, which the Gemini 3 models require.
+# ThinkingConfig.thinking_level, which the Gemini 3 models require. 2.5 is the
+# anthropic release the add-on image carries, with transform_schema and the
+# server-side refusal fallback on the beta stream.
 proofread = [
+  "anthropic>=2.5",
   "google-genai>=1.61",
   "pydantic>=2.9",
 ]
@@ -61,6 +64,7 @@ dev = [
   "pytest-sugar>=1.0",
   "ruff>=0.9",
   "basedpyright>=1.24",
+  "anthropic>=2.5",
   "google-genai>=1.61",
   "pydantic>=2.9",
 ]

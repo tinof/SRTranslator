@@ -174,6 +174,16 @@ def test_the_cost_guard_skips_before_calling_the_model():
     assert backend.calls == []
 
 
+def test_the_cost_guard_skips_a_claude_sonnet_run_over_the_limit():
+    # The assumed output alone (14,000 tokens at $10 per million) is $0.14.
+    backend = FakeBackend([BANK_PATCH], model="claude-sonnet-5-5")
+    result = run_proofread(make_document(), backend, ProofreadOptions(max_cost_usd=0.10))
+
+    assert result.status == "skipped"
+    assert "over the" in result.error
+    assert backend.calls == []
+
+
 def test_an_unpriced_model_never_trips_the_cost_guard():
     backend = FakeBackend([], model="some-new-model")
     result = run_proofread(make_document(), backend, ProofreadOptions(max_cost_usd=0.0001))
@@ -446,3 +456,34 @@ def test_a_report_path_may_not_be_a_link_to_a_subtitle(source_path, translated_p
                 "fi",
                 report_for=translated_path,
             )
+
+
+def test_compute_cost_adds_the_declined_attempts():
+    from srtranslator.proofread import cost
+    from srtranslator.proofread.models import BackendUsage
+
+    usage = BackendUsage(prompt_tokens=1_000_000, extra_cost_usd=0.05)
+    assert cost.compute_cost(usage, "claude-sonnet-5") == pytest.approx(2.05)
+
+
+def test_haiku_bills_a_prompt_over_100k_tokens_at_five_times_its_rates():
+    from srtranslator.proofread import cost
+    from srtranslator.proofread.models import BackendUsage
+
+    # The surcharge is per request: the backend adds it for one long request, and a
+    # run's summed counts are priced at the base rates.
+    assert cost.long_prompt_surcharge(
+        BackendUsage(prompt_tokens=120_000, output_tokens=14_000), "claude-haiku-5-5"
+    ) == pytest.approx(0.076)
+    assert cost.long_prompt_surcharge(
+        BackendUsage(prompt_tokens=90_000, output_tokens=14_000), "claude-haiku-5-5"
+    ) == pytest.approx(0.0)
+    two_short_requests = BackendUsage(prompt_tokens=120_000, output_tokens=2_000)
+    assert cost.compute_cost(two_short_requests, "claude-haiku-5-5") == pytest.approx(0.013)
+
+    long = cost.estimate("x" * 480_000, "claude-haiku-5-5", source_lang="en")
+    short = cost.estimate("x" * 320_000, "claude-haiku-5-5", source_lang="en")
+    assert long.cost_usd is not None and short.cost_usd is not None
+    per_token_long = long.cost_usd / (long.prompt_tokens * 0.10 + long.output_tokens * 0.50)
+    per_token_short = short.cost_usd / (short.prompt_tokens * 0.10 + short.output_tokens * 0.50)
+    assert per_token_long == pytest.approx(5 * per_token_short)

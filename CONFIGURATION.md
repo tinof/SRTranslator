@@ -189,7 +189,8 @@ could not prevent.
 
 ### Turning it on
 
-Install the extra and set Gemini credentials. It then runs after every translation.
+Install the extra and set Gemini credentials. It then runs after every translation. To review
+with Claude instead, pass `--proofread-backend claude` and set `CLAUDE_API_KEY`.
 
 ```bash
 uv tool install "srtranslator[proofread] @ git+https://github.com/tinof/SRTranslator.git"
@@ -207,8 +208,15 @@ export GEMINI_API_KEY=...
 | `GOOGLE_CLOUD_PROJECT` | Vertex project, required when using Vertex |
 | `GOOGLE_CLOUD_LOCATION` | Vertex location. Default: `global` |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Gemini Developer API key, used when Vertex is off |
-| `SRTRANSLATOR_PROOFREAD_MODEL` | Reviewing model. Default: `gemini-3.8-flash` |
+| `SRTRANSLATOR_PROOFREAD_MODEL` | Reviewing model. Default: `gemini-3.8-flash`. Claude uses it only for a `claude-` name |
 | `GEMINI_THINKING_LEVEL` | `low`, `medium` or `high`. Default: `medium` |
+| `CLAUDE_API_KEY` / `ANTHROPIC_API_KEY` | Claude API key for `--proofread-backend claude`, read in that order |
+
+The other Gemini variables do not apply to Claude. Its default model is
+`SRTRANSLATOR_PROOFREAD_MODEL` when that names a `claude-` model, else `claude-sonnet-5-5`.
+Its default effort is `medium`. `--proofread-model` and `--proofread-thinking` override both. The request uses
+structured output and Anthropic's server-side refusal fallback (`fallbacks: "default"`), so a
+declined review can be finished by another Claude model; the report then names that model.
 
 ### Defaults and when to change them
 
@@ -252,7 +260,8 @@ raise it rather than lowering the review's scope. `0` disables the check.
 
 ### Reading the report
 
-Every run writes `<output>.proofread.json`.
+Every run writes `<output>.proofread.json`. A deferred review (`srtranslator-trans --polish`)
+writes it even when it fails before calling the model, with status `error`.
 
 ```bash
 python3 -c "
@@ -375,7 +384,9 @@ srtranslator file.srt \
 ```
 
 `srtranslator-trans` runs this same pipeline with `--wrap-limit 42` and Plex-style output
-names. See the README.
+names. With `--defer-proofread STATE` it skips the proof-read and saves its state, and a later
+`--polish STATE --output OUT` runs the review, the wrap and `fix-finnish-subs` on that state.
+See the README.
 
 ## Cost Optimization
 
@@ -392,6 +403,13 @@ names. See the README.
 - `--proofread-max-cost` (default $0.50) stops a run before it starts, not after
 - Every report records the measured usage and cost, so the estimate can be checked
 - Rates verified September 2026 and scheduled to double on 1 January 2027
+- On `claude-sonnet-5-5` the guard's estimate is about $0.18 to $0.19 per episode, because it
+  assumes 14,000 output tokens at $10 per million; no run has been measured yet
+- `claude-haiku-5-5` bills a prompt over 100,000 tokens at five times its rates; the estimate
+  and the report apply that
+- When Claude's server-side fallback finishes a declined review, the declined attempts are added
+  to the reported cost at their own model's rates. Not every decline is billed, so this can
+  over-state the cost
 
 ### Chunking Strategy
 - `deepl-api`: up to 5000 characters and 50 cues per request

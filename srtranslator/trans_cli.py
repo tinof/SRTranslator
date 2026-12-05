@@ -6,6 +6,9 @@ full pipeline in-process: hearing-impaired filtering, sentence-fragment merging,
 DeepL with scene context and a custom-instruction preset, Gemini proof-reading
 (when credentials exist), then fix-finnish-subs for Finnish.
 
+--defer-proofread skips the proof-read and saves its state; a later --polish run
+reviews that state with Gemini or Claude and writes the corrected file.
+
 The DeepL key is read from DEEPL_API_KEY and never put on a command line.
 """
 
@@ -23,6 +26,7 @@ import tempfile
 from pathlib import Path
 
 from . import __main__ as srtranslator_cli
+from . import polish
 from .presets import INSTRUCTION_PRESETS
 
 DEFAULT_TARGET = "Finnish"
@@ -226,9 +230,18 @@ def extract_subtitle_from_mkv(
 
 
 def build_srtranslator_argv(
-    srt_file: Path, output_file: Path, source_lang: str, target_lang: str
+    srt_file: Path,
+    output_file: Path,
+    source_lang: str,
+    target_lang: str,
+    *,
+    state_path: Path | str | None = None,
 ) -> list[str]:
-    """Arguments for the srtranslator pipeline, without the API key."""
+    """Arguments for the srtranslator pipeline, without the API key.
+
+    With ``state_path`` the review is skipped and its state saved there instead,
+    for a later --polish run.
+    """
     argv = [
         str(srt_file),
         "--translator", "deepl-api",
@@ -245,11 +258,18 @@ def build_srtranslator_argv(
     preset = target_lang.split("-")[0].lower()
     if preset in INSTRUCTION_PRESETS:
         argv += ["--instruction-preset", preset]
+    if state_path:
+        argv += ["--no-proofread", "--proofread-state", str(state_path)]
     return argv
 
 
 def process_single_file(
-    input_file: Path, debug_mode: bool, target_lang: str, source_lang: str
+    input_file: Path,
+    debug_mode: bool,
+    target_lang: str,
+    source_lang: str,
+    *,
+    state_path: str | None = None,
 ) -> bool:
     extracted_srt: Path | None = None
     srt_file = input_file
@@ -298,7 +318,9 @@ def process_single_file(
 
     try:
         status = srtranslator_cli.main(
-            build_srtranslator_argv(srt_file, output_file, source_lang, target_lang)
+            build_srtranslator_argv(
+                srt_file, output_file, source_lang, target_lang, state_path=state_path
+            )
         )
     finally:
         if extracted_srt and extracted_srt.exists():
@@ -399,11 +421,71 @@ def build_parser() -> argparse.ArgumentParser:
         "--debug", action="store_true", help="Print the context sent to DeepL for each request"
     )
     parser.add_argument("input_file", nargs="?", default=None, help="Single SRT or MKV file")
+
+    deferred = parser.add_argument_group(
+        "deferred proof-reading",
+        "Make the translation available first and proof-read it afterwards, in a "
+        "second run that needs no DeepL key.",
+    )
+    deferred.add_argument(
+        "--defer-proofread", metavar="STATE", default=None,
+        help="Skip the AI proof-read of this file and save what it needs to STATE (JSON)",
+    )  # fmt: skip
+    deferred.add_argument(
+        "--polish", metavar="STATE", default=None,
+        help=(
+            "Proof-read the translation saved in STATE. Always writes "
+            "<output>.proofread.json; writes --output only when a correction was applied"
+        ),
+    )  # fmt: skip
+    deferred.add_argument(
+        "--output", metavar="PATH", default=None, help="Where --polish writes the subtitle"
+    )
+    deferred.add_argument(
+        "--proofread-backend", choices=["gemini", "claude"], default=None,
+        help="Reviewing model's provider for --polish (default: gemini)",
+    )  # fmt: skip
+    deferred.add_argument(
+        "--proofread-model", metavar="NAME", default=None,
+        help="Reviewing model for --polish (default: the provider's own)",
+    )  # fmt: skip
+    deferred.add_argument(
+        "--proofread-thinking", choices=["low", "medium", "high"], default=None,
+        help="Reasoning level (Claude's effort) for --polish (default: the provider's own)",
+    )  # fmt: skip
     return parser
 
 
+def run_polish(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    """--polish: review a deferred translation. Needs the reviewer's key, not DeepL's."""
+    if args.input_file or args.defer_proofread:
+        parser.error("--polish takes no input file and no --defer-proofread")
+    if not args.output:
+        parser.error("--polish needs --output")
+    srtranslator_cli.configure_logging(logging.INFO)
+    # The HTTP clients would log every request at INFO. anthropic's own INFO
+    # lines are its retry notices, so they stay.
+    for name in ("httpx", "httpx2", "google_genai"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+    return polish.run_polish(
+        args.polish,
+        args.output,
+        backend_name=args.proofread_backend or "gemini",
+        model=args.proofread_model,
+        thinking=args.proofread_thinking,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.polish:
+        return run_polish(args, parser)
+    if args.output or args.proofread_backend or args.proofread_model or args.proofread_thinking:
+        parser.error("--output and the --proofread-* options are only used with --polish")
+    if args.defer_proofread and not args.input_file:
+        parser.error("--defer-proofread needs a single input file")
 
     if not os.environ.get("DEEPL_API_KEY", "").strip():
         print("❌ Error: DEEPL_API_KEY environment variable is not set", file=sys.stderr)
@@ -417,7 +499,10 @@ def main(argv: list[str] | None = None) -> int:
         if not input_path.exists():
             print(f"❌ Error: File '{input_path}' not found", file=sys.stderr)
             return 1
-        return 0 if process_single_file(input_path, args.debug, target_lang, source_lang) else 1
+        done = process_single_file(
+            input_path, args.debug, target_lang, source_lang, state_path=args.defer_proofread
+        )
+        return 0 if done else 1
 
     cwd = Path.cwd()
     sources = batch_sources(list(cwd.glob("*.srt")), source_lang, target_lang)

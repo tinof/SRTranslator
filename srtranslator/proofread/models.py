@@ -76,6 +76,9 @@ class BackendUsage:
     output_tokens: int = 0
     thoughts_tokens: int = 0
     cached_tokens: int = 0
+    #: Already priced: attempts billed at another model's rate (a declined
+    #: Claude attempt before a server-side fallback).
+    extra_cost_usd: float = 0.0
 
     def __add__(self, other: BackendUsage) -> BackendUsage:
         return BackendUsage(
@@ -83,6 +86,7 @@ class BackendUsage:
             output_tokens=self.output_tokens + other.output_tokens,
             thoughts_tokens=self.thoughts_tokens + other.thoughts_tokens,
             cached_tokens=self.cached_tokens + other.cached_tokens,
+            extra_cost_usd=self.extra_cost_usd + other.extra_cost_usd,
         )
 
     def to_dict(self) -> dict[str, int]:

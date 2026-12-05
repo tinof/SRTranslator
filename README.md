@@ -10,7 +10,7 @@ This is a fork of [sinedie/SRTranslator](https://github.com/sinedie/SRTranslator
 # Using uv (recommended)
 uv tool install git+https://github.com/tinof/SRTranslator.git
 
-# With AI proof-reading (adds google-genai and pydantic)
+# With AI proof-reading (adds google-genai, anthropic and pydantic)
 uv tool install "srtranslator[proofread] @ git+https://github.com/tinof/SRTranslator.git"
 
 # Upgrade to latest version
@@ -143,6 +143,7 @@ usage: srtranslator [-h] [-i SRC_LANG] [-o DEST_LANG] [-v] [-vv] [-s] [-w WRAP_L
                     [--proofread-min-severity {minor,major,critical}]
                     [--proofread-max-change FRACTION] [--proofread-max-cost USD]
                     [--proofread-report PATH] [--proofread-dry-run]
+                    [--proofread-backend {gemini,claude}] [--proofread-state PATH]
                     path
 
 Translate .srt and .ass subtitle files from the command line
@@ -196,9 +197,9 @@ options:
   --no-external-fixer   Disable running fix-finnish-subs after translation
 
 AI proof-reading:
-  Review the finished translation against the original with a Gemini model, and correct only
-  cues whose meaning came out wrong. Runs automatically when google-genai is installed and
-  Gemini credentials are set.
+  Review the finished translation against the original with a Gemini or Claude model, and
+  correct only cues whose meaning came out wrong. Runs automatically when the backend's SDK is
+  installed and its credentials are set.
 
   --proofread           Force proof-reading on, and fail loudly if it cannot run
   --no-proofread        Skip proof-reading even when credentials are available
@@ -208,10 +209,10 @@ AI proof-reading:
   --source PATH         Original subtitle file, required by --proofread-only
   --proofread-model NAME
                         Reviewing model. Default: $SRTRANSLATOR_PROOFREAD_MODEL or
-                        gemini-3.8-flash
+                        gemini-3.8-flash, or claude-sonnet-5-5 with --proofread-backend claude
   --proofread-thinking {low,medium,high}
-                        Reasoning level of the reviewing model. Default: $GEMINI_THINKING_LEVEL or
-                        medium
+                        Reasoning level of the reviewing model (Claude's effort). Default:
+                        $GEMINI_THINKING_LEVEL or medium, or medium for Claude
   --proofread-min-severity {minor,major,critical}
                         Ignore corrections below this severity. Default: minor
   --proofread-max-change FRACTION
@@ -223,6 +224,13 @@ AI proof-reading:
   --proofread-report PATH
                         Where to write the review report. Default: <output>.proofread.json
   --proofread-dry-run   Review and write the report, but do not change the subtitles
+  --proofread-backend {gemini,claude}
+                        Reviewing model's provider. claude reads $CLAUDE_API_KEY, then
+                        $ANTHROPIC_API_KEY. Default: gemini
+  --proofread-state PATH
+                        After translating, save what the proof-read needs to PATH (JSON), so it
+                        can run later with srtranslator-trans --polish. .srt only; use with --no-
+                        proofread
 ```
 
 ## srtranslator-trans
@@ -255,6 +263,13 @@ srtranslator-trans                         # every .srt here without a language 
   `--filter-sdh --merge-fragments --wrap-limit 42`, and the instruction preset of the target
   language when one exists. Proof-reading and `fix-finnish-subs` follow as usual.
 - **Key**: it reads `DEEPL_API_KEY` and never puts the key on a command line.
+- **Deferred proof-reading**: `--defer-proofread STATE` skips the AI proof-read of a single
+  file and saves what it needs to `STATE`, so the translation is ready at once. A later
+  `srtranslator-trans --polish STATE --output OUT` reviews it and needs no DeepL key. It always
+  writes `OUT.proofread.json` and writes `OUT` only when a correction was applied and
+  `fix-finnish-subs` succeeded. Exit 0 means the review reached a verdict, 1 that it failed.
+  `--proofread-backend claude` with `--proofread-model` and `--proofread-thinking` picks the
+  reviewer (default Gemini).
 - **Leftover backup**: a `.tmp` backup from an earlier failed run is removed before the run,
   because it may come from a different version of the pipeline.
 - **`--debug`** prints the context sent to DeepL for each request.
@@ -357,7 +372,10 @@ languages in one pass and corrects only the cues whose meaning came out wrong.
 ### Setup
 
 Install the `proofread` extra, then point the stage at Gemini. Vertex AI with application
-default credentials is used when `GEMINI_USE_VERTEX` is set, otherwise an API key.
+default credentials is used when `GEMINI_USE_VERTEX` is set, otherwise an API key. Claude is
+the other reviewer: `--proofread-backend claude` reads `CLAUDE_API_KEY`, then
+`ANTHROPIC_API_KEY`, and defaults to `claude-sonnet-5-5` at medium effort.
+A `claude-` name in `SRTRANSLATOR_PROOFREAD_MODEL` replaces that default model.
 
 ```bash
 # Vertex AI
@@ -417,9 +435,12 @@ reason, and every rejected one with the check that rejected it.
 
 A 45-minute episode is roughly 20,000 to 25,000 bilingual input tokens in one call. On
 `gemini-3.8-flash` at the September 2026 rates that is about $0.03 to $0.06 per episode.
-`--proofread-max-cost` (default $0.50) skips the review rather than overspend on an unexpectedly
-large file. Only a file too large for one call is split into scene-aligned batches, which share
-one cached copy of the transcript.
+On `claude-sonnet-5-5` ($2 input and $10 output per million tokens) the estimate the cost
+guard uses before the call is about $0.18 to $0.19 per episode; the measured cost is in each
+report. `--proofread-max-cost` (default $0.50) skips the review rather than overspend on an
+unexpectedly large file. Only a file too large for one call is split into scene-aligned
+batches. On Gemini they share one cached copy of the transcript; on Claude each call sends the
+whole transcript again, which the cost guard counts.
 
 ### Order of the pipeline
 

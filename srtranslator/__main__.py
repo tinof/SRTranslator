@@ -7,8 +7,16 @@ import sys
 import traceback
 
 from .ass_file import AssFile
+
+# FIXER_ARGS and is_finnish are re-exported: callers and tests read them here.
+from .finishing import FIXER_ARGS as FIXER_ARGS
+from .finishing import Layout, finish
+from .finishing import is_finnish as is_finnish
+from .polish import write_state
 from .presets import instruction_preset
 from .proofread import ProofreadOptions, proofread_pair, proofread_srt_file
+from .proofread import backends as proofread_backends
+from .proofread.backends import claude as claude_backend
 from .proofread.backends import gemini as gemini_backend
 from .proofread.models import ProofreadError
 from .srt_file import SrtFile
@@ -225,9 +233,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     proofread = parser.add_argument_group(
         "AI proof-reading",
-        "Review the finished translation against the original with a Gemini model, and "
-        "correct only cues whose meaning came out wrong. Runs automatically when "
-        "google-genai is installed and Gemini credentials are set.",
+        "Review the finished translation against the original with a Gemini or Claude "
+        "model, and correct only cues whose meaning came out wrong. Runs automatically "
+        "when the backend's SDK is installed and its credentials are set.",
     )
 
     proofread.add_argument(
@@ -269,7 +277,8 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help=(
             "Reviewing model. Default: $SRTRANSLATOR_PROOFREAD_MODEL or "
-            f"{gemini_backend.DEFAULT_MODEL}"
+            f"{gemini_backend.DEFAULT_MODEL}, or {claude_backend.DEFAULT_MODEL} with "
+            "--proofread-backend claude"
         ),
     )
 
@@ -278,7 +287,10 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         choices=["low", "medium", "high"],
         default=None,
-        help="Reasoning level of the reviewing model. Default: $GEMINI_THINKING_LEVEL or medium",
+        help=(
+            "Reasoning level of the reviewing model (Claude's effort). Default: "
+            f"$GEMINI_THINKING_LEVEL or medium, or {claude_backend.DEFAULT_EFFORT} for Claude"
+        ),
     )
 
     proofread.add_argument(
@@ -325,9 +337,26 @@ def build_parser() -> argparse.ArgumentParser:
     proofread.add_argument(
         "--proofread-backend",
         type=str,
-        choices=["gemini", "fake"],
+        # "fake" is the test suite's canned backend, accepted but not advertised.
+        choices=["gemini", "claude", "fake"],
+        metavar="{gemini,claude}",
         default="gemini",
-        help=argparse.SUPPRESS,
+        help=(
+            "Reviewing model's provider. claude reads $CLAUDE_API_KEY, then "
+            "$ANTHROPIC_API_KEY. Default: gemini"
+        ),
+    )
+
+    proofread.add_argument(
+        "--proofread-state",
+        type=str,
+        default=None,
+        metavar="PATH",
+        help=(
+            "After translating, save what the proof-read needs to PATH (JSON), so it can "
+            "run later with srtranslator-trans --polish. .srt only; use with "
+            "--no-proofread"
+        ),
     )
 
     proofread.add_argument(
@@ -367,15 +396,6 @@ def load_subtitle(filepath: str, **srt_options):
         return SrtFile(filepath, **srt_options)
 
 
-def is_finnish(lang: str) -> bool:
-    return (lang or "").strip().lower().split("-")[0] in ("fi", "fin", "finnish")
-
-
-#: Arguments for sisusub's fix-finnish-subs, the same house style exsubs uses.
-#: Its own AI review stays off: the Gemini proof-read has already run.
-FIXER_ARGS = ["--no-ai-review", "--width-limit", "42", "--max-cps", "17", "--cps-target", "15"]
-
-
 def proofread_enabled(args: argparse.Namespace) -> bool:
     """Whether to review this run.
 
@@ -386,13 +406,15 @@ def proofread_enabled(args: argparse.Namespace) -> bool:
         return bool(args.proofread)
     if args.proofread_backend == "fake":
         return False
-    return gemini_backend.sdk_available() and gemini_backend.credentials_available()
+    provider = proofread_backends.provider(args.proofread_backend)
+    return provider.sdk_available() and provider.credentials_available()
 
 
 def build_proofread_options(args: argparse.Namespace, report_for: str) -> ProofreadOptions:
+    provider = proofread_backends.provider(args.proofread_backend)
     return ProofreadOptions(
-        model=args.proofread_model or gemini_backend.default_model(),
-        thinking_level=args.proofread_thinking or gemini_backend.default_thinking_level(),
+        model=args.proofread_model or provider.default_model(),
+        thinking_level=args.proofread_thinking or provider.default_thinking_level(),
         min_severity=args.proofread_min_severity,
         max_change_fraction=args.proofread_max_change,
         target_cps=args.target_cps,
@@ -414,14 +436,29 @@ def build_proofread_backend(args: argparse.Namespace, options: ProofreadOptions)
         return FakeBackend([])
 
     try:
-        return gemini_backend.GeminiBackend.from_env(
-            model=options.model, thinking_level=options.thinking_level
+        return proofread_backends.from_env(
+            args.proofread_backend, model=options.model, thinking_level=options.thinking_level
         )
     except ProofreadError as error:
         if args.proofread:
             raise
         LOG.warning("Skipping proof-reading: %s", error)
         return None
+
+
+def save_proofread_state(args: argparse.Namespace, sub, layout: Layout) -> None:
+    """Write --proofread-state for a later polish run, never failing the translation.
+
+    Called after translate() and before any review or wrapping, so the state is
+    the text the review would have seen inline.
+    """
+    if not isinstance(sub, SrtFile):
+        LOG.warning("--proofread-state supports .srt files only, skipping")
+        return
+    try:
+        write_state(sub, args.proofread_state, args.src_lang, args.dest_lang, layout)
+    except Exception as error:  # noqa: BLE001 - the paid translation must still be saved
+        LOG.error("Could not write the proof-reading state to %s: %s", args.proofread_state, error)
 
 
 def run_pipeline_proofread(args: argparse.Namespace, sub: SrtFile, dest_path: str) -> bool:
@@ -585,6 +622,10 @@ def main(argv: list[str] | None = None) -> int:
             f"{os.path.splitext(args.filepath)[1]}"
         )
 
+        layout = Layout.from_args(args)
+        if args.proofread_state:
+            save_proofread_state(args, sub, layout)
+
         # Proof-read before wrapping: the cue text is still one line per cue and
         # the source text is still available, so meaning is corrected first and
         # layout is decided afterwards from the final text.
@@ -595,52 +636,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 LOG.warning("Proof-reading supports .srt files only, skipping")
 
-        # Use postprocess API for SrtFile, fallback to wrap_lines for AssFile
-        if isinstance(sub, SrtFile):
-            result = sub.postprocess(
-                target_language=args.dest_lang,
-                use_cps_wrapping=args.use_cps,
-                target_cps=args.target_cps,
-                line_wrap_limit=args.wrap_limit,
-                max_lines=args.max_lines,
-                validate_output=args.validate,
-                check_formality=not args.no_formality_check,
-            )
-
-            # Print warnings if validation was requested
-            if args.validate and result["warnings"]:
-                sub.print_warnings(
-                    target_cps=args.target_cps,
-                    check_formality=not args.no_formality_check,
-                    target_language=args.dest_lang,
-                )
-        else:
-            sub.wrap_lines(args.wrap_limit)
-
-        sub.save(dest_path)
-        LOG.info("Translation completed. Saved to %s", dest_path)
-
-        # Run fix-finnish-subs on a Finnish translation (unless disabled). Its
-        # rules are Finnish rules, so it never touches another language.
-        if not args.no_external_fixer and isinstance(sub, SrtFile) and is_finnish(args.dest_lang):
-            fixer_result = sub.run_external_fixer(
-                dest_path,
-                command="fix-finnish-subs",
-                args=[*FIXER_ARGS, "--report", f"{dest_path}.fixer-report.txt"],
-            )
-            if fixer_result["success"]:
-                LOG.info("fix-finnish-subs completed successfully")
-                if fixer_result.get("stdout"):
-                    LOG.debug("fix-finnish-subs output: %s", fixer_result["stdout"])
-            elif "not found" in fixer_result.get("error", ""):
-                LOG.warning("fix-finnish-subs command not found. Skipping post-processing.")
-            else:
-                LOG.error(
-                    "fix-finnish-subs failed with exit code %d", fixer_result.get("returncode", -1)
-                )
-                if fixer_result.get("stderr"):
-                    LOG.error("Error output: %s", fixer_result["stderr"])
-                LOG.warning("Translation was saved but post-processing failed")
+        # A failed fix-finnish-subs is logged there; the translation is saved.
+        finish(sub, args.dest_lang, dest_path, layout)
 
         if args.proofread and not proofread_ok:
             # Saved, but the review that was explicitly required did not happen.
