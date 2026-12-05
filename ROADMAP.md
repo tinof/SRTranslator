@@ -257,6 +257,10 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   for transubs; `default_thinking_level()` reads that variable
   (`srtranslator/proofread/backends/gemini.py:76`), so the add-on's proof-read likely runs at `low`,
   not the `medium` default (`gemini.py:21`).
+- **Status (batch 2, 2026-12-05):** A1.1 is built on the local branch
+  `feat/a1-1-proofread-thinking-env` (head `2b7b037`), resumed 1. The report already had the keys
+  `model` and `thinking_level`, so no key was added. Open finding: the `CONFIGURATION.md` table
+  lacked `SRTRANSLATOR_PROOFREAD_THINKING`; fixed in `2b7b037`, the fix is not yet reviewed.
 - [A1.1][desk][batch] Read `SRTRANSLATOR_PROOFREAD_THINKING` before `GEMINI_THINKING_LEVEL` in
   `srtranslator/proofread/backends/gemini.py`, log the model and thinking level actually used, and
   add both to the report (`srtranslator/proofread/report.py`, new keys only). Gate: `make check &&
@@ -401,9 +405,6 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `tests/`. Behind on 2026-12-05: `google-genai`, `pydantic`, `ruff` (0.14.14), `basedpyright`
   (1.37.2) and `pytest` (9.0.2). Gate: `make check && make test`, and `uv tree --outdated --depth 1`
   lists only `chardet`. Needs: E2.3.
-- [E4.7][desk][batch] In `tests/test_deepl_contract.py`, build the `DeeplApi` with
-  `tag_handling_version` set as well, so the keyword check covers the key Q2.5 added after the test
-  was written. Gate: `make check && make test`, and the test fails when the request key is renamed.
 
 ## Explicit non-goals
 
