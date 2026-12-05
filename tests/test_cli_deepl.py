@@ -1,5 +1,7 @@
 """The deepl-api command line: key source, presets, output path, Finnish fixer."""
 
+import json
+
 import pytest
 
 from srtranslator import __main__ as cli
@@ -295,3 +297,85 @@ def test_batch_reads_three_letter_and_non_language_suffixes(tmp_path):
     files = [tmp_path / n for n in names]
     chosen = sorted(p.name for p in trans_cli.batch_sources(files, "en", "fi"))
     assert chosen == ["A.S01E01.eng.srt", "tt1.src.srt"]
+
+
+# --- deferred proof-reading ---------------------------------------------------
+
+
+def test_defer_proofread_writes_the_state_runs_the_fixer_and_never_reviews(
+    tmp_path, monkeypatch, fixer_calls
+):
+    source = tmp_path / "tt1.src.srt"
+    source.write_text(SOURCE, encoding="utf-8")
+    state = tmp_path / "tt1.state.json"
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    # Credentials that would turn the review on by themselves.
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-api", CapturingTranslator)
+    monkeypatch.setattr(
+        cli, "build_proofread_backend", lambda *a, **k: pytest.fail("no review in phase 1")
+    )
+
+    assert trans_cli.main(["-s", "en", "--defer-proofread", str(state), str(source)]) == 0
+
+    out = tmp_path / "tt1.fi.srt"
+    assert "FI:Hello there." in out.read_text(encoding="utf-8")
+    assert [call[1] for call in fixer_calls] == [str(out)]
+    assert not (tmp_path / "tt1.fi.srt.proofread.json").exists()
+    payload = json.loads(state.read_text(encoding="utf-8"))
+    assert payload["version"] == 1
+    assert [cue["content"] for cue in payload["cues"]] == ["FI:Hello there.", "FI:How are you?"]
+
+
+def test_defer_proofread_adds_the_state_flags_and_nothing_else_changes(tmp_path):
+    plain = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
+    deferred = trans_cli.build_srtranslator_argv(
+        tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi", state_path=tmp_path / "s.json"
+    )
+
+    assert "--proofread-state" not in plain and "--no-proofread" not in plain
+    assert deferred == [*plain, "--no-proofread", "--proofread-state", str(tmp_path / "s.json")]
+
+
+def test_defer_proofread_needs_a_single_file(monkeypatch, tmp_path):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    with pytest.raises(SystemExit):
+        trans_cli.main(["--defer-proofread", str(tmp_path / "s.json")])
+
+
+def test_polish_runs_without_the_deepl_key(monkeypatch, tmp_path):
+    monkeypatch.delenv("DEEPL_API_KEY", raising=False)
+    seen = []
+
+    def fake_polish(state, output, *, backend_name, model, thinking):
+        seen.append((state, output, backend_name, model, thinking))
+        return 0
+
+    monkeypatch.setattr(trans_cli.polish, "run_polish", fake_polish)
+
+    code = trans_cli.main(
+        ["--polish", "s.json", "--output", "o.srt", "--proofread-backend", "claude"]
+    )
+
+    assert code == 0
+    assert seen == [("s.json", "o.srt", "claude", None, None)]
+
+
+def test_polish_exit_status_is_passed_through(monkeypatch):
+    monkeypatch.setattr(trans_cli.polish, "run_polish", lambda *a, **k: 1)
+    assert trans_cli.main(["--polish", "s.json", "--output", "o.srt"]) == 1
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--polish", "s.json"],  # no --output
+        ["--polish", "s.json", "--output", "o.srt", "movie.srt"],  # an input file too
+        ["--output", "o.srt", "movie.srt"],  # --output without --polish
+        ["--proofread-backend", "claude", "movie.srt"],  # review flags without --polish
+    ],
+)
+def test_polish_flags_are_checked(argv, monkeypatch):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    with pytest.raises(SystemExit):
+        trans_cli.main(argv)
