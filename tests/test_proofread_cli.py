@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 
@@ -214,3 +215,37 @@ def test_mismatched_files_report_an_error_instead_of_a_traceback(
     )
 
     assert code == 1
+
+
+def test_proofread_thinking_env_reaches_report_and_info_log(
+    monkeypatch, caplog, source_path, translated_path, patch_file, tmp_path
+):
+    monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_THINKING", "high")
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "low")
+    report_path = tmp_path / "r.json"
+
+    with caplog.at_level(logging.INFO, logger="srtranslator.proofread.engine"):
+        code = cli.main(
+            [
+                translated_path,
+                "--proofread-only",
+                "--source",
+                source_path,
+                "-o",
+                "fi",
+                "--proofread-backend",
+                "fake",
+                "--proofread-fake-patches",
+                patch_file,
+                "--proofread-report",
+                str(report_path),
+            ]
+        )
+
+    assert code == 0
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["thinking_level"] == "high"
+    assert report["model"] == "fake-model"
+    assert any(
+        "Proof-reading" in msg and "fake-model (thinking high)" in msg for msg in caplog.messages
+    )

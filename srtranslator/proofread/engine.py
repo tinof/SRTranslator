@@ -175,10 +175,11 @@ def run_proofread(
         return result
 
     LOG.info(
-        "Proof-reading %d cues in %d call(s) with %s, estimated %d prompt tokens%s",
+        "Proof-reading %d cues in %d call(s) with %s (thinking %s), estimated %d prompt tokens%s",
         len(document.cues),
         len(batches),
         result.model,
+        options.thinking_level,
         estimate.prompt_tokens,
         "" if estimate.cost_usd is None else f", about ${estimate.cost_usd:.3f}",
     )
