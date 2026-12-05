@@ -123,8 +123,9 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - [Q2.2][owner][deepl][reassess] Run the Q1.1 set with `--sentence-groups` and score it against the
   Q1.3 DeepL baseline (Q1.2 metrics plus a blind read of the grouped cues). Gate: the comparison in
   the log and the owner's decision whether `srtranslator-trans` turns it on. Needs: Q2.1, Q1.3.
-- [Q2.3][desk] Pass `--sentence-groups` from `srtranslator/trans_cli.py`. Gate: `make check && make
-  test`, with a `tests/test_cli_deepl.py` case for the flag in the argv. Needs: Q2.2.
+- [Q2.3][desk] Only if the owner's Q2.2 decision is to turn it on: pass `--sentence-groups` from
+  `srtranslator/trans_cli.py`; otherwise drop this step. Gate: `make check && make test`, with a
+  `tests/test_cli_deepl.py` case for the flag in the argv. Needs: Q2.2.
 
 ### Q3: Let the proof-read fix stiff Finnish
 
