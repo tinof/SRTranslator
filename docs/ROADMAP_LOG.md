@@ -23,3 +23,78 @@ checked the load-bearing claims against the code. Verdict: do not migrate.
   memory of sinä/te or names across an episode, and a proof-read that fixes meaning, not wording.
   The add-on's default engine, llm-subtrans, already translates with scene context. Nothing has
   been measured yet.
+
+## 2026-12-05: stack check and survey of DeepL subtitle projects (no PR)
+
+One session read the lock, the add-on image, the `deepl` changelog, the live `/v3/languages` answer
+and three projects' code. It led to items E4 and Q5 and to steps Q2.4 to Q2.6 and Q4.3.
+
+Stack:
+
+- `uv.lock`: `deepl` 1.32.0, `google-genai` 2.24.0, `pydantic` 2.13.5, `selenium` 4.40.0, `ruff`
+  0.14.14, `basedpyright` 1.37.2, `pytest` 9.0.2, `chardet` 5.2.0 (pinned). The add-on image:
+  `deepl` 1.33.0, `google-genai` 2.34.0, `pydantic` 2.14.2, `anthropic` 2.5.0, `chardet` 5.2.0.
+- `deepl` 1.33.0 (2026-11-02) added `style_profile`, `get_languages_for_resource()` on
+  `/v3/languages`, `TextResult.tag_handling_version`, and a glossary without `source_lang`; its
+  `get_source_languages()` and `get_target_languages()` moved to `/v3/languages`.
+- `deepl` 2.0.0 (2026-11-24) lists 68 breaking changes. The one that reaches this code:
+  `translate_text()` raises `ValueError` when a list holds `""`. Run offline against both versions:
+  2.0.0 raises before the request, 1.32.0 sends it. `DeepLClient` no longer extends `Translator`,
+  and `max_retries` and `timeout_s` are client options with the old module defaults (5 and 10.0).
+- Checked by `inspect` under `uv run --with 'deepl==2.0.0'`: every keyword of
+  `DeeplApi._request_kwargs` is a parameter of `translate_text`, and `TextResult` takes
+  `billed_characters` and `model_type_used`. The suite (280 tests) passes there too, but it replaces
+  `DeepLClient` with a fake, so that run exercised no 2.0.0 code.
+- `GET /v3/languages?resource=translate_text` (live, free): 114 source languages against 101 in
+  `DEEPL_SOURCE_LANGUAGES`. New: `ace`, `bho`, `ceb`, `ckb`, `gom`, `kmr`, `lmo`, `mai`, `pag`,
+  `pam`, `prs`, `scn`, `yue`. None of ours is gone, and every target code in `SUPPORTED_LANGUAGES`
+  is still valid. Features for `fi`: `auto_detection`, `glossary`, `style_rules`, `tag_handling`,
+  `translation_memory`, all `stable`; no `formality`.
+
+Projects, read in code:
+
+- MontageSubs/subtitle-translator (TypeScript, `11af0b0`, 2026-12-02). Groups cues into sentences
+  by the punctuation at cue edges, a 200 ms gap, a 1.5 s scene limit and an open-quote state
+  (`app/src/lib/subtitle/sentence/grouping.ts`, `continuation/punctuated.ts`, `timing.ts`), sends
+  them with cue markers, and cuts the translation at the markers or by aligning punctuation
+  (`workers/api/src/subtitle/merge/`).
+- MaloneFreak/SRTAITranslate (Python, `ab77263`, 2026-10-14). Merges up to 3 cues for engines
+  without context and splits back with `split_proportional` (`srtai/subtitles/text.py:266`); a
+  sentence it cannot split is translated line by line (`srtai/core/pipeline.py:238-258`). Its DeepL
+  request sends `tag_handling: "html"` and at most 2,000 characters of context, with no model type
+  (`srtai/engines/deepl.py:38-51`).
+- yeager/kodi-subtitle-translator (Python, `520fd38`, 2026-12-04). Sends title, season and
+  episode, genre and 150 characters of plot as DeepL `context` (`lib/translators.py:60-83`).
+
+Not taken up:
+
+- A cache of translated lines (SRTAITranslate, `srtai/core/cache.py`): here each cue is translated
+  with its scene as context, so the same line may rightly come out differently.
+- Name detection and marker-protected glossary terms (MontageSubs): the Finnish preset already
+  keeps names unchanged.
+- DeepL `formality` (the Kodi add-on sends `prefer_less`): `fi` has no formality feature.
+- Sending the glossary under auto-detection, which `deepl` 1.33 allows: `srtranslator-trans` has no
+  glossary option and always gets a source language from the add-on. The owner dropped the step on
+  2026-12-05.
+
+Gemini 4 Neon's second opinion on the Focus differed: nothing is broken on `deepl` 1.33.0, so it
+would build E3.1, A1 and Q1.1 to Q1.2 first and keep the upgrade below Q1. The owner kept the stack
+first and added A1.1 to the Focus.
+
+## 2026-12-05: Q3.1 Decide the fluency pass (steering, no PR)
+
+- [Q3.1][owner] Decide whether a fluency pass is wanted, with its model (`gemini-3.8-flash` or a Pro
+  model), its change cap, and whether `srtranslator-trans` runs it by default. Gate: the decision
+  recorded in the log.
+- **Decided 2026-12-05 (owner):** build it as an option: `--proofread-mode fluency`, the model of
+  the meaning pass, and its own cap of 15 % of cues. `srtranslator-trans` does not turn it on; that
+  is decided with the Q3.3 rating.
+
+## 2026-12-05: E2.2 Decide the plain CLI's default translator (steering, no PR)
+
+- [E2.2][owner] Decide the plain `srtranslator` CLI's default translator (now `deepl-scrap`,
+  `srtranslator/__main__.py:125`) and whether `deepl-scrap`, `translatepy` and `pydeeplx` (and
+  Selenium) are removed. Gate: the decision recorded in the log.
+- **Decided 2026-12-05 (owner):** `deepl-api` becomes the default, and `deepl-scrap`, `translatepy`
+  and `pydeeplx` are removed with `selenium`, `free_proxy`, `translatepy`, `PyDeepLX` and
+  `webdriverdownloader`.

@@ -48,6 +48,9 @@ run re-check only what changed since that commit.
 
 Filled in by the first `/ship:roadmap-next` run.
 
+**Reassess:** owner-decision (steering 2026-12-05): the Focus is the stack upgrade (E4, E2.3) and
+A1.1; Q3.1 and E2.2 are decided, and items E4 and Q5 are new.
+
 ### Waiting for the owner
 
 Steps that need a decision, material or a test only the owner can provide. Other steps of the
@@ -56,32 +59,47 @@ same item stay startable. `/ship:roadmap-next` reads this list; remove an entry 
 - **E3.1: give the add-on its own checkout.** Until then every job runs the branch checked out here.
 - **Q1.1: pick the evaluation episodes.** Three English sources, with professional Finnish
   subtitles where they exist, under `/home/ubuntu/srtranslator-eval/`.
-- **Q1.3, Q2.2, Q3.3, Q4.2, A2.1: paid comparison runs.** Each needs a live DeepL or Gemini run and
-  the owner's blind reading.
-- **Q3.1: decide whether the proof-read may fix wording, not only meaning.** Model, cap and default.
+- **Q1.3, Q2.2, Q2.6, Q3.3, Q4.2, Q5.2, A2.1: paid comparison runs.** Each needs a live DeepL or
+  Gemini run and the owner's blind reading.
 - **A1.2: set the proof-read env in the add-on.** After A1.1 lands.
-- **E2.2: decide the plain CLI's default translator.** And whether the Selenium-era translators go.
+- **E4.3: one live DeepL run on the 2.0.0 lock.** About 1,000 billed characters. After E4.2 lands.
+- **E4.4: raise `deepl` in the add-on image.** After E4.3.
 
 ## Priorities
 
 Order (2026-11-05, chosen by the owner): safety of the live add-on first, then measurement, because
-nothing has measured quality yet, then the changes most likely to move it, then engineering.
+nothing has measured quality yet, then the changes most likely to move it, then engineering. On
+2026-12-05 the owner added the stack upgrade as second.
+
+**Focus (set 2026-12-05):** E4, E2.3, A1.1; bring the DeepL library and the lock up to date first and drop the Selenium-era translators before their dependencies are upgraded, plus the small fix for the add-on's proof-read thinking level.
 
 1. **Live-checkout safety** (E3). The add-on runs this working tree, so branch work leaks into it.
+   Outcome: Branch work in this repo can no longer change what a running add-on job does.
    Gate: the add-on mounts a checkout that only tracks `master`.
-2. **Measure quality** (Q1). An evaluation set, a scorer and a three-way baseline. Gate: the
-   baseline table and the owner's ranking in the log.
-3. **Sentences that span cues** (Q2). Translate a sentence split over several cues as one DeepL
-   text. Gate: Q2.2 shows a gain over the Q1.3 DeepL baseline.
-4. **Proof-read in the add-on** (A1, A2). The right thinking level, and a guarded review of
-   llm-subtrans output. Gate: an add-on report shows the chosen level, and `--proofread-only`
-   accepts llm-subtrans output.
-5. **Fluency proof-read** (Q3). Let the reviewer fix stiff Finnish under the same guards. Gate:
+2. **Current stack** (E4). `deepl` 2.0.0, the v3 language list and a current lock. Outcome: The
+   translator runs on the current DeepL library and API, and the tests here run the library
+   versions the add-on runs. Gate: `uv.lock` and the add-on image both hold `deepl` 2.0.0, and
+   `uv tree --outdated --depth 1` lists only the pinned `chardet`.
+3. **Measure quality** (Q1). An evaluation set, a scorer and a three-way baseline. Outcome: Numbers
+   and a blind reading say which engine gives the better Finnish, and whether a change helped.
+   Gate: the baseline table and the owner's ranking in the log.
+4. **Sentences that span cues** (Q2). Translate a sentence split over several cues as one DeepL
+   text. Outcome: A sentence split over two or three subtitles comes out as one correct Finnish
+   sentence. Gate: Q2.2 shows a gain over the Q1.3 DeepL baseline.
+5. **Proof-read in the add-on** (A1, A2). The right thinking level, and a guarded review of
+   llm-subtrans output. Outcome: Every subtitle the add-on makes, from DeepL or llm-subtrans, gets
+   the guarded review at the thinking level you chose. Gate: an add-on report shows the chosen
+   level, and `--proofread-only` accepts llm-subtrans output.
+6. **Fluency proof-read** (Q3). Let the reviewer fix stiff Finnish under the same guards. Outcome:
+   Stiff, word-for-word Finnish is rewritten into natural Finnish without new meaning errors. Gate:
    the owner rates most fluency patches better.
-6. **DeepL style rules and translation memory** (Q4). Gate: a measured comparison with the
-   instruction preset.
-7. **Engineering** (E1, E2). Function-size lint, `CLAUDE.md` budget, input robustness, CLI
-   defaults. Gate: each step's own gate.
+7. **DeepL features not used yet** (Q4, Q5). Style rules, a translation memory, and the
+   programme's metadata as context. Outcome: DeepL gets what it can use (style rules, a translation
+   memory, what the programme is about) wherever a comparison shows it helps. Gate: a measured
+   comparison with the instruction preset for each.
+8. **Engineering** (E1, E2). Function-size lint, `CLAUDE.md` budget, input robustness, CLI
+   defaults. Outcome: The code stays small enough to review, odd input files do not break a job,
+   and the plain CLI has sensible defaults. Gate: each step's own gate.
 
 ## Translation quality
 
@@ -113,6 +131,21 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   1.5 s or less with gaps of 0.3 s or less (`srtranslator/preprocess.py:347-353`), so most
   sentences that cross a cue boundary reach DeepL in pieces and come back with the wrong case
   endings and word order.
+- Prior art, read in code on 2026-12-05 (log). SRTAITranslate merges at most 3 cues under 260
+  characters with gaps under 2.0 s when the previous text does not end a sentence and the next
+  starts in lower case or with an ellipsis; it sends the joined plain text and splits the
+  translation back at word boundaries in proportion to the source cue lengths, preferring a cut
+  after punctuation (`srtai/core/pipeline.py:289-319`, `srtai/subtitles/text.py:266`).
+  MontageSubs/subtitle-translator also keeps a group open across an open quotation and after a
+  trailing dash or ellipsis (`app/src/lib/subtitle/sentence/grouping.ts`,
+  `continuation/punctuated.ts`) and cuts at cue markers when they survive.
+- DeepL documents `non_splitting_tags` for one sentence spread over several elements: cues wrapped
+  in a tag listed there are translated as one sentence, and DeepL repeats a tag when the word order
+  moves ("Translating XML", read 2026-12-05). Q2.1's builder weighs it against the self-closing
+  `<cb/>` design.
+- `tag_handling_version` `v2` is DeepL's reworked tag algorithm. An account that first used tag
+  handling before 2025-12-01 stays on v1 until it sends the parameter, and v2 parses XML strictly.
+  The locked library takes the parameter; `srtranslator/translators/deepl_api.py` does not send it.
 - [Q2.1][desk] Behind a new `--sentence-groups` flag (off by default) in
   `srtranslator/__main__.py`, group consecutive cues that form one sentence (no sentence-ending
   punctuation, gap under 1.0 s, no dialogue dash, at most 3 cues) in `srtranslator/srt_file.py`
@@ -121,12 +154,30 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   is missing, duplicated or out of order, translate that group cue by cue. Gate: `make check && make
   test`, with fake-translator tests for grouping, split-back, tag-loss fallback, italics inside a
   group and the escaping of `&` and `<`.
-- [Q2.2][owner][deepl][reassess] Run the Q1.1 set with `--sentence-groups` and score it against the
+- [Q2.2][owner][deepl][reassess] Run the Q1.1 set with `--sentence-groups` (and with
+  `--sentence-split proportional` when Q2.4 has landed) and score it against the
   Q1.3 DeepL baseline (Q1.2 metrics plus a blind read of the grouped cues). Gate: the comparison in
   the log and the owner's decision whether `srtranslator-trans` turns it on. Needs: Q2.1, Q1.3.
 - [Q2.3][desk] Only if the owner's Q2.2 decision is to turn it on: pass `--sentence-groups` from
   `srtranslator/trans_cli.py`; otherwise drop this step. Gate: `make check && make test`, with a
   `tests/test_cli_deepl.py` case for the flag in the argv. Needs: Q2.2.
+- [Q2.4][desk] Add `--sentence-split {tags,proportional}` (default `tags`) in
+  `srtranslator/__main__.py`. In `proportional` mode `srtranslator/srt_file.py` sends a group as one
+  plain text without boundary tags and splits the translation back at word boundaries in proportion
+  to the source cue lengths, preferring a cut after punctuation; a group with fewer words than cues
+  is translated cue by cue. Q2.1's tag mode falls back to cue by cue whenever DeepL moves a tag,
+  which is likeliest where Finnish word order differs most. Gate: `make check && make test`, with
+  fake-translator tests for a two-cue and a three-cue split, the punctuation preference, the
+  too-few-words fallback and italics inside a group. Needs: Q2.1.
+- [Q2.5][desk][batch] Add `--tag-handling-version {v1,v2}` in `srtranslator/__main__.py` and
+  `srtranslator/translators/deepl_api.py`: send `tag_handling_version` only when the flag is set,
+  and log once the version DeepL reports (`TextResult.tag_handling_version`, read with `getattr`
+  because `deepl` 1.32 lacks it). Gate: `make check && make test`, with `tests/test_deepl_api.py`
+  cases for the request keyword set and unset.
+- [Q2.6][owner][deepl][reassess] Translate one Q1.1 episode with `--tag-handling-version v1` and
+  with `v2` and compare the cues that hold `<i>`: tags lost, moved or unbalanced, and the Finnish
+  inside them. Gate: the counts and the owner's choice of the version `srtranslator-trans` sends, in
+  the log. Needs: Q2.5, Q1.1.
 
 ### Q3: Let the proof-read fix stiff Finnish
 
@@ -135,19 +186,20 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   already correct but which you would have phrased differently"
   (`srtranslator/proofread/prompt.py:55`), and every patch is dropped when more than max(3, 30 %) of
   cues are patched (`srtranslator/proofread/apply.py:96-116`). Word-for-word Finnish passes through.
-- [Q3.1][owner] Decide whether a fluency pass is wanted, with its model (`gemini-3.8-flash` or a Pro
-  model), its change cap, and whether `srtranslator-trans` runs it by default. Gate: the decision
-  recorded in the log.
+- **Decided 2026-12-05 (owner):** build the fluency pass as an option: `--proofread-mode fluency`,
+  the model of the meaning pass, and its own cap of 15 % of cues. `srtranslator-trans` does not turn
+  it on; that is decided with the Q3.3 rating. (Q3.1, in the log.)
 - [Q3.2][desk] Add `--proofread-mode {meaning,fluency}` (default `meaning`) in
   `srtranslator/__main__.py`, a `fluency` category in `srtranslator/proofread/schema.py` and
   `srtranslator/proofread/prompt.py` (bump `PROMPT_FORMAT_VERSION`), and a separate cap for fluency
-  patches in `srtranslator/proofread/apply.py`; every guard in `srtranslator/proofread/guards.py`
+  patches (15 % of cues, with the floor of three) in `srtranslator/proofread/apply.py`; every guard in `srtranslator/proofread/guards.py`
   still runs on them. Gate: `make check && make test`, with fake-backend tests: a fluency patch passes
   in `fluency` mode, is rejected in `meaning` mode, and still fails the negation, number, name and
-  length guards. Needs: Q3.1.
+  length guards.
 - [Q3.3][owner][gemini][reassess] Run `--proofread-only --proofread-mode fluency` on the Q1.3 DeepL
   outputs and blind-rate each changed cue against the original. Gate: the share of fluency patches
-  the owner rates better, in the log. Needs: Q3.2, Q1.3.
+  the owner rates better, and the owner's decision whether `srtranslator-trans` turns the mode on,
+  in the log. Needs: Q3.2, Q1.3.
 
 ### Q4: DeepL style rules and translation memory
 
@@ -156,6 +208,14 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `translation_memory_threshold` on `translate_text` (checked 2026-11-05);
   `srtranslator/translators/deepl_api.py` sends none of them. Whether a style rule works for
   Finnish, combines with `custom_instructions`, and beats the preset is unknown.
+- `/v3/languages?resource=translate_text` reports `style_rules` and `translation_memory` as `stable`
+  for `fi` (read 2026-12-05), so both are available for Finnish. Whether they beat the preset is
+  still unmeasured.
+- A style profile (`style_profile`, `deepl` 1.33; `/v3/style_profiles`) bundles glossaries, style
+  rule lists and translation memories under one ID. DeepL answers `400` when a request combines it
+  with a glossary, a style rule, a translation memory or `custom_instructions` ("Using style
+  profiles", read 2026-12-05). With a profile the Finnish preset therefore has to live in the
+  profile's style rule list, which takes custom instructions of its own.
 - [Q4.1][desk][batch] Add `--style-rule` and `--translation-memory` (with its threshold) in
   `srtranslator/__main__.py` and `srtranslator/translators/deepl_api.py`, and let
   `srtranslator/trans_cli.py` read them from `DEEPL_STYLE_RULE` and `DEEPL_TRANSLATION_MEMORY`; send
@@ -164,6 +224,30 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - [Q4.2][owner][deepl][reassess] Create a Finnish style rule (and, if useful, a translation memory)
   in the DeepL account, run the Q1.1 set with and without it, and compare. Gate: the comparison and
   the decision in the log. Needs: Q4.1, Q1.3.
+- [Q4.3][desk][batch] Add `--style-profile` in `srtranslator/__main__.py` and
+  `srtranslator/translators/deepl_api.py`, and let `srtranslator/trans_cli.py` read it from
+  `DEEPL_STYLE_PROFILE`. When it is set, send `style_profile` and leave out `custom_instructions`,
+  the glossary, the style rule and the translation memory, with one warning that names what was
+  left out. Gate: `make check && make test`, with tests on the request arguments with and without
+  the profile and a `tests/test_cli_deepl.py` case for the variable. Needs: Q4.1, E4.2.
+
+### Q5: Programme metadata as DeepL context
+
+- **Status:** Open.
+- yeager/kodi-subtitle-translator sends one line such as `TV series: <name> | Season 1, Episode 2 |
+  Genre: <genre> | <plot, 150 characters>` as DeepL's `context` (`lib/translators.py:60-83` and
+  `:224-227` at `520fd38`). Here `--context` exists (`srtranslator/__main__.py:175`) and `DeeplApi`
+  puts it before the dialogue context, but `srtranslator-trans` never sets it. Context is not billed.
+- The add-on knows the title of each job; this repo sees only a file name. An environment variable
+  leaves the add-on's call `<bin> -s <source> [-l <target>] <file>` unchanged.
+- [Q5.1][desk][batch] In `srtranslator/trans_cli.py`, read `SRTRANSLATOR_CONTEXT` and pass its text,
+  cut to 2,000 characters, as `--context`; unset or blank leaves the argv as it is now. Gate: `make
+  check && make test`, with `tests/test_cli_deepl.py` cases for a set, an unset and an over-long
+  value.
+- [Q5.2][owner][deepl][reassess] Run the Q1.1 set with and without a context line (title, genre and
+  two sentences of plot), and score both with Q1.2 and a blind read of 30 cues per file. Gate: the
+  comparison in the log and the owner's decision whether the add-on sets the variable for each job.
+  Needs: Q5.1, Q1.3.
 
 ## Add-on integration
 
@@ -178,8 +262,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `srtranslator/proofread/backends/gemini.py`, log the model and thinking level actually used, and
   add both to the report (`srtranslator/proofread/report.py`, new keys only). Gate: `make check &&
   make test`, with tests in `tests/test_proofread_gemini.py` for the precedence and the report keys.
-- [A1.2][owner] Set `SRTRANSLATOR_PROOFREAD_THINKING` (and `SRTRANSLATOR_PROOFREAD_MODEL` if Q3.1
-  picks one) in the add-on's `.env`, restart `stremio-addon`, and run one DeepL job. Gate: its
+- [A1.2][owner] Set `SRTRANSLATOR_PROOFREAD_THINKING` in the add-on's `.env`, restart `stremio-addon`, and run one DeepL job. Gate: its
   `.proofread.json` shows the chosen level. Needs: A1.1.
 
 ### A2: Proof-read llm-subtrans output
@@ -228,11 +311,15 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   byte-order mark by the share of NUL bytes at even or odd offsets, as subtitle-translator does
   (`src/app/utils/encoding.ts:46-87` there), before chardet runs. Gate: `make check && make test`,
   with tests for UTF-16 LE and BE without a BOM and an unchanged cp1252 case.
-- [E2.2][owner] Decide the plain `srtranslator` CLI's default translator (now `deepl-scrap`,
-  `srtranslator/__main__.py:125`) and whether `deepl-scrap`, `translatepy` and `pydeeplx` (and
-  Selenium) are removed. Gate: the decision recorded in the log.
-- [E2.3][desk] Apply E2.2 in `srtranslator/__main__.py`, `srtranslator/translators/`,
-  `pyproject.toml`, `uv.lock`, `README.md` and `docs/`. Gate: `make check && make test`. Needs: E2.2.
+- **Decided 2026-12-05 (owner):** `deepl-api` becomes the plain CLI's default, and `deepl-scrap`,
+  `translatepy` and `pydeeplx` are removed with their dependencies. (E2.2, in the log.)
+- [E2.3][desk] Make `deepl-api` the default translator in `srtranslator/__main__.py` (now
+  `deepl-scrap`, `:125`); delete `deepl_scrap.py`, `pydeeplx.py`, `translatepy.py` and
+  `selenium_utils.py` from `srtranslator/translators/` with their `-t` choices; remove `selenium`,
+  `free_proxy`, `translatepy`, `PyDeepLX` and `webdriverdownloader` from `pyproject.toml` and
+  `uv.lock`; and update `README.md`, `docs/` and `examples/`. Gate: `make check && make test`, and
+  `rg -il 'selenium|translatepy|pydeeplx|deepl.scrap|free_proxy|webdriverdownloader' srtranslator
+  pyproject.toml README.md docs examples` prints nothing.
 - [E2.4][desk] Update `CLAUDE.md` (translator list and defaults) to match E2.3. Gate: `rg -n
   'deepl-scrap' CLAUDE.md` matches only what E2.3 kept. Needs: E2.3.
 
@@ -248,6 +335,54 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   writes `<name>.fi.srt` and its report.
 - [E3.2][desk] Update the add-on section of `CLAUDE.md` and drop the checkout reminder from
   `.claude/workflow.md` to match E3.1. Gate: both files name the new checkout path. Needs: E3.1.
+
+### E4: Current DeepL library and dependencies
+
+- **Status:** Open; `uv.lock` holds `deepl` 1.32.0, and 2.0.0 came out on 2026-11-24.
+- The add-on image runs `deepl` 1.33.0, `google-genai` 2.34.0 and `pydantic` 2.14.2 (`docker exec
+  stremio-addon`, 2026-12-05); this lock holds 1.32.0, 2.24.0 and 2.13.5. The add-on installs with
+  `--no-deps`, so this lock decides only what CI and local runs use: CI tests older libraries than
+  production runs.
+- `deepl` 2.0.0 raises `ValueError` for a list of texts that holds `""`; 1.32.0 sends it (both run
+  on 2026-12-05). `AssFile.translate` sends every event text, empty ones included
+  (`srtranslator/ass_file.py:290`). Every keyword `DeeplApi._request_kwargs` sends is still a
+  parameter in 2.0.0, and the client's retry and timeout defaults keep their values (5 and 10 s).
+  The suite replaces `DeepLClient` with a fake (`tests/test_deepl_api.py:40`), so it cannot show
+  that an upgrade is safe.
+- Text translation stays on `/v2/translate`. Only the language list moved: `/v3/languages` replaces
+  the deprecated `/v2/languages`, from which the tables in `srtranslator/trans_cli.py` were copied
+  on 2026-10-06. The changelog notes and the survey are in the log (2026-12-05).
+- [E4.1][desk][batch] In `srtranslator/translators/deepl_api.py`, do not send a text that is empty
+  after `strip()`: `translate_batch` returns it unchanged at its position and sends the others, and
+  `translate_single` returns it without a request. Gate: `make check && make test`, with tests in
+  `tests/test_deepl_api.py`: a batch with an empty entry keeps its order and sends only the other
+  texts, and a batch of only empty texts sends no request.
+- [E4.2][desk][batch] Raise `deepl` to 2.0.0 in `uv.lock` and its floor to `>=1.33` in
+  `pyproject.toml` (the add-on image has 1.33.0), and add `tests/test_deepl_contract.py`. It checks
+  against the installed library, without a request, that every keyword `DeeplApi._request_kwargs`
+  can produce is a parameter of `deepl.DeepLClient.translate_text` and that `deepl.TextResult` takes
+  `billed_characters` and `model_type_used`. Gate: `make check && make test` with `uv.lock` at
+  `deepl` 2.0.0, and the new test also passes under `uv run --with 'deepl==1.33.0' pytest
+  tests/test_deepl_contract.py`. Needs: E4.1.
+- [E4.3][owner][deepl] Live smoke run on the 2.0.0 lock: `uv run srtranslator <sample>.srt -i en -o
+  fi -t deepl-api --no-proofread` on a sample of about 20 cues (about 1,000 billed characters).
+  Gate: the Finnish file is written, and the log shows `DeepL model used` and the billed
+  characters. Needs: E4.2.
+- [E4.4][owner] In the add-on (`/home/ubuntu/stremio-subtitles-add-on`), raise `deepl` to 2.0.0 in
+  its `pyproject.toml` and `uv.lock`, rebuild the image, restart `stremio-addon` and run one DeepL
+  job. Gate: `docker exec stremio-addon python -c "import deepl; print(deepl.__version__)"` prints
+  `2.0.0`, and the job writes `<name>.fi.srt` and its report. Needs: E4.3.
+- [E4.5][desk][batch] In `srtranslator/trans_cli.py`, add the source codes that
+  `/v3/languages?resource=translate_text` lists beyond the current table (`ace`, `bho`, `ceb`,
+  `ckb`, `gom`, `kmr`, `lmo`, `mai`, `pag`, `pam`, `prs`, `scn`, `yue`; read 2026-12-05) to
+  `DEEPL_SOURCE_LANGUAGES`, and name the v3 endpoint and the date in its comment. The table stays
+  static: a job makes no languages request. Gate: `make check && make test`, with a
+  `tests/test_cli_deepl.py` case that `-s yue` reaches the argv as `yue`, not `auto`.
+- [E4.6][desk] Run `uv lock --upgrade` (`uv.lock`; `chardet` stays under its `<6` pin, see
+  `CLAUDE.md`) and fix what the newer `ruff` and `basedpyright` report in `srtranslator/` and
+  `tests/`. Behind on 2026-12-05: `google-genai`, `pydantic`, `ruff` (0.14.14), `basedpyright`
+  (1.37.2) and `pytest` (9.0.2). Gate: `make check && make test`, and `uv tree --outdated --depth 1`
+  lists only `chardet`. Needs: E4.2, E2.3.
 
 ## Explicit non-goals
 
