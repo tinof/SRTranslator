@@ -193,8 +193,11 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   the pair is accepted and how many patches pass, in the log.
 - [A2.2][desk] When cue counts differ, pair each target cue with the source cues it overlaps in time
   in `srtranslator/proofread/document.py` and `run_proofread_only` (`srtranslator/__main__.py`), so
-  merged or split cues can be reviewed. Gate: `make check && make test`, with tests for a merged
-  pair, a split pair, and a shifted pair that `_check_timeline_alignment` still refuses. Needs: A2.1.
+  merged or split cues can be reviewed. Estimate and remove the uniform shift first, which
+  `_check_timeline_alignment` accepts (`MAX_OFFSET_SPREAD_SECONDS`, `document.py:208-212`), and
+  refuse the pair when a target cue's overlap is ambiguous. Gate: `make check && make test`, with
+  tests for a merged pair, a split pair, a uniformly shifted pair with a merged cue, and a
+  non-uniformly shifted pair that is refused. Needs: A2.1.
 
 ## Engineering backlog
 
