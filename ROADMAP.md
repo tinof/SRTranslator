@@ -62,6 +62,8 @@ same item stay startable. `/ship:roadmap-next` reads this list; remove an entry 
 - **Q1.3, Q2.2, Q2.6, Q3.3, Q4.2, Q5.2, A2.1: paid comparison runs.** Each needs a live DeepL or
   Gemini run and the owner's blind reading.
 - **A1.2: set the proof-read env in the add-on.** After A1.1 lands.
+- **A3.2: three add-on DeepL runs with kept reports.** After A3.1 lands and the add-on keeps
+  each job's `.proofread.json`.
 - **E4.3: one live DeepL run on the 2.0.0 lock.** About 1,000 billed characters. After E4.2 lands.
 - **E4.4: raise `deepl` in the add-on image.** After E4.3.
 
@@ -86,7 +88,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 4. **Sentences that span cues** (Q2). Translate a sentence split over several cues as one DeepL
    text. Outcome: A sentence split over two or three subtitles comes out as one correct Finnish
    sentence. Gate: Q2.2 shows a gain over the Q1.3 DeepL baseline.
-5. **Proof-read in the add-on** (A1, A2). The right thinking level, and a guarded review of
+5. **Proof-read in the add-on** (A1, A2, A3). The right thinking level, and a guarded review of
    llm-subtrans output. Outcome: Every subtitle the add-on makes, from DeepL or llm-subtrans, gets
    the guarded review at the thinking level you chose. Gate: an add-on report shows the chosen
    level, and `--proofread-only` accepts llm-subtrans output.
@@ -283,6 +285,40 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   refuse the pair when a target cue's overlap is ambiguous. Gate: `make check && make test`, with
   tests for a merged pair, a split pair, a uniformly shifted pair with a merged cue, and a
   non-uniformly shifted pair that is refused. Needs: A2.1.
+
+### A3: Corrections the length guards refuse
+
+- **Status:** Open; the cause is not established.
+- In the add-on's first run that logged reasons (Dig S01E01, Claude Sonnet 5.5, 2026-12-05), 101
+  corrections were applied and 27 refused: 11 `too_long`, 10 `too_fast_to_read`, 3 `no_change` and
+  one each of `italic_markup`, `line_count_changed` and `negation_changed`. None was a
+  `stale_precondition`. A refused correction leaves DeepL's line, meaning error included. The
+  add-on deletes the report with the job, so the refused texts are unknown (log, 2026-12-05).
+- Two candidates in this code, untested. The reviewer gets no number: the instruction says "about
+  as long" (`srtranslator/proofread/prompt.py:67`) and the transcript prints times as `MM:SS`
+  (`prompt.py:117-123`). And `too_long` is relative, 25 % over the quoted line
+  (`srtranslator/proofread/guards.py:173-197`, `engine.py:39`), so a 10-character line may grow to 12.
+- `too_fast_to_read` measures the raw cue duration against 19.55 cps (`guards.py:173-197`), before
+  `fix-finnish-subs` extends a cue into free time after it (sisusub
+  `docs/dev-notes-2026-12-05-srtranslator.md`).
+- Do not relax `check_precondition` by ignoring line breaks. `check_structure` counts the lines of
+  `patch.before`, not of the cue (`guards.py:111`), so a one-line quote of a two-speaker cue would
+  pass and the correction would merge the speakers.
+- Sonnet applied 101 corrections where Gemini Flash applied 19 on the neighbouring episode. Only
+  the categories and severities in a kept report can say whether that is errors found or rewording.
+- Fixes to choose from in A3.2, none scheduled: print each cue's character budget in the transcript;
+  one repair round for length rejections; an absolute floor under the relative cap; a speed check
+  that counts the free time after the cue.
+- [A3.1][desk] For each `too_long` and `too_fast_to_read` rejection, record the measured lengths,
+  the cue duration, the speed and the limit that applied, as a new key on the rejected entry of the
+  report (`srtranslator/proofread/guards.py`, `apply.py`, `models.py`, `report.py`; new keys only,
+  the add-on reads this file). Gate: `make check && make test`, with tests for the detail of both
+  reasons and for the existing keys staying as they are.
+- [A3.2][owner][deepl][reassess] Once the add-on keeps each job's `.proofread.json`, run three DeepL
+  translations through it and hand over the reports. Gate: a table in the log per report
+  (rejections by reason; for length rejections how far over the limit and whether free time
+  followed the cue; applied corrections by category and severity), and the owner's choice among the
+  fixes above. Needs: A3.1.
 
 ## Engineering backlog
 
