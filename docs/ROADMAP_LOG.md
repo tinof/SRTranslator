@@ -81,6 +81,26 @@ Gemini 4 Neon's second opinion on the Focus differed: nothing is broken on `deep
 would build E3.1, A1 and Q1.1 to Q1.2 first and keep the upgrade below Q1. The owner kept the stack
 first and added A1.1 to the Focus.
 
+## 2026-12-05: proof-read rejections in the add-on (no PR)
+
+Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reasons since its PR
+#173; it deletes each job's `.proofread.json`, so the refused texts are gone.
+
+| Run (2026-12-05) | Reviewer | Applied | Refused | Reasons | Cost |
+|---|---|---|---|---|---|
+| Dig S01E02, 10:38 | `gemini-3.8-flash` | 19 | 4 | not recorded | $0.038 |
+| Dig S01E03, 13:52 | `claude-sonnet-5-5` | 30 | 15 | not recorded | $0.128 |
+| Dig S01E01, 14:32 | `claude-sonnet-5-5` | 101 | 27 | 11 `too_long`, 10 `too_fast_to_read`, 3 `no_change`, 1 `italic_markup`, 1 `line_count_changed`, 1 `negation_changed` | $0.210 |
+
+- The add-on session had suspected `stale_precondition` from two-speaker cues quoted on one line.
+  The one run with reasons has none. The 15 refusals of S01E03 stay unexplained.
+- sisusub was checked as the fixer and as a possible proof-reader. As the fixer it is in step: the
+  image runs its checkout at `b55839b`, and `finishing.FIXER_ARGS` matches its contract. Its AI
+  review never sees the source language, so it cannot do this stage. Notes for its roadmap are in
+  that repo, `docs/dev-notes-2026-12-05-srtranslator.md` (uncommitted on 2026-12-05).
+- Asked of the add-on session: keep the whole report per job, and log applied corrections by
+  category and severity.
+
 ## 2026-12-05: Q3.1 Decide the fluency pass (steering, no PR)
 
 - [Q3.1][owner] Decide whether a fluency pass is wanted, with its model (`gemini-3.8-flash` or a Pro
