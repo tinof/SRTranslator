@@ -228,3 +228,35 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   changed that, and the re-review was LGTM. The README's `srtranslator-trans` section gained the
   variable in the docs PR. Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 3.
 
+## 2026-12-05: Q4.1 Add DeepL style rule and translation memory options (PR #18)
+
+- [Q4.1][desk][batch] Add `--style-rule` and `--translation-memory` (with its threshold) in
+  `srtranslator/__main__.py` and `srtranslator/translators/deepl_api.py`, and let
+  `srtranslator/trans_cli.py` read them from `DEEPL_STYLE_RULE` and `DEEPL_TRANSLATION_MEMORY`; send
+  each only when set. Gate: `make check && make test`, with tests on the request arguments and on
+  nothing being sent when unset.
+- Evidence: `make check && make test` (340 passed), `uv run --with 'deepl==1.33.0' pytest
+  tests/test_deepl_contract.py` (2 passed) and CI on PR #18. The reviewer ran the new unset and
+  blank-variable tests on `origin/master`, where all 9 pass, so nothing changes without the options.
+- Resolution: `--translation-memory-threshold N` (0-100) needs `--translation-memory`; all three
+  flags are a usage error with another translator. `srtranslator-trans` passes each variable as one
+  `--flag=value` token and reads no threshold variable. Neither keyword needs a source language in
+  `deepl` 2.0.0, so `auto` keeps them. The contract test covers the three keys. README gained the
+  flags and variables in the docs PR. Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 4;
+  cold Opus review LGTM.
+
+## 2026-12-05: E2.1 Detect UTF-16 subtitles without a byte-order mark (PR #19)
+
+- [E2.1][desk][batch] In `decode_subtitle_bytes` (`srtranslator/preprocess.py`), detect UTF-16 without a
+  byte-order mark by the share of NUL bytes at even or odd offsets, as subtitle-translator does
+  (`src/app/utils/encoding.ts:46-87` there), before chardet runs. Gate: `make check && make test`,
+  with tests for UTF-16 LE and BE without a BOM and an unchanged cp1252 case.
+- Evidence: `make check && make test` (322 passed) and CI on PR #19. `test_decode_bomless_utf16`
+  covers LE and BE; the existing `test_short_files_decode_in_their_own_encoding` keeps the cp1252,
+  cp1250 and cp1251 cases and passed on `origin/master` with the branch's test file. The reviewer
+  also decoded 199-cue CJK, Cyrillic and Finnish files in both byte orders.
+- Resolution: `_bomless_utf16_encoding` runs before the UTF-8 attempt, because NUL is valid UTF-8.
+  It samples 4,096 bytes and needs at least 30 % NUL at one parity and at most 5 % at the other;
+  the thresholds were not compared with subtitle-translator's. chardet settings are unchanged.
+  Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 4; cold Opus review LGTM.
+

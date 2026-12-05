@@ -201,11 +201,12 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### Q4: DeepL style rules and translation memory
 
-- **Status:** Open.
+- **Status:** Open; `--style-rule` and `--translation-memory` exist (Q4.1, in the log); the
+  comparison (Q4.2) and `--style-profile` (Q4.3) are open.
 - The locked `deepl` 2.0.0 accepts `style_rule`, `translation_memory`,
   `translation_memory_threshold` and `style_profile` on `translate_text` (checked 2026-12-05);
-  `srtranslator/translators/deepl_api.py` sends none of them. Whether a style rule works for
-  Finnish, combines with `custom_instructions`, and beats the preset is unknown.
+  `srtranslator/translators/deepl_api.py` sends all but `style_profile` (Q4.1). Whether a style
+  rule works for Finnish, combines with `custom_instructions`, and beats the preset is unknown.
 - `/v3/languages?resource=translate_text` reports `style_rules` and `translation_memory` as `stable`
   for `fi` (read 2026-12-05), so both are available for Finnish. Whether they beat the preset is
   still unmeasured.
@@ -214,11 +215,6 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   with a glossary, a style rule, a translation memory or `custom_instructions` ("Using style
   profiles", read 2026-12-05). With a profile the Finnish preset therefore has to live in the
   profile's style rule list, which takes custom instructions of its own.
-- [Q4.1][desk][batch] Add `--style-rule` and `--translation-memory` (with its threshold) in
-  `srtranslator/__main__.py` and `srtranslator/translators/deepl_api.py`, and let
-  `srtranslator/trans_cli.py` read them from `DEEPL_STYLE_RULE` and `DEEPL_TRANSLATION_MEMORY`; send
-  each only when set. Gate: `make check && make test`, with tests on the request arguments and on
-  nothing being sent when unset.
 - [Q4.2][owner][deepl][reassess] Create a Finnish style rule (and, if useful, a translation memory)
   in the DeepL account, run the Q1.1 set with and without it, and compare. Gate: the comparison and
   the decision in the log. Needs: Q4.1, Q1.3.
@@ -318,11 +314,11 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - **Status:** Open; three functions exceed 50 statements, no function lint runs in `make check`,
   and `CLAUDE.md` is over its byte budget.
 - [E1.1][desk][batch] Turn on Ruff `PLR0915` with `lint.pylint.max-statements = 50` in `pyproject.toml`,
-  and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `srtranslator/__main__.py:515`),
+  and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `srtranslator/__main__.py:590`),
   `-- E1.3` (`run_proofread`, `srtranslator/proofread/engine.py:128`) and `-- E1.4`
   (`AssFile.translate`, `srtranslator/ass_file.py:247`). Gate: `make check` green, and a probe
   function with 51 statements makes `uv run ruff check` fail.
-- [E1.2][desk][batch] Split `main` in `srtranslator/__main__.py` (85 statements) by phase and drop its
+- [E1.2][desk][batch] Split `main` in `srtranslator/__main__.py` (80 statements) by phase and drop its
   marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
 - [E1.3][desk][batch] Split `run_proofread` in `srtranslator/proofread/engine.py` (72 statements) by phase
   and drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
@@ -334,11 +330,8 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### E2: Input robustness and CLI defaults
 
-- **Status:** Open.
-- [E2.1][desk][batch] In `decode_subtitle_bytes` (`srtranslator/preprocess.py`), detect UTF-16 without a
-  byte-order mark by the share of NUL bytes at even or odd offsets, as subtitle-translator does
-  (`src/app/utils/encoding.ts:46-87` there), before chardet runs. Gate: `make check && make test`,
-  with tests for UTF-16 LE and BE without a BOM and an unchanged cp1252 case.
+- **Status:** Open; UTF-16 without a byte-order mark is decoded (E2.1, in the log); the default
+  translator (E2.3) and its `CLAUDE.md` lines (E2.4) are open.
 - **Decided 2026-12-05 (owner):** `deepl-api` becomes the plain CLI's default, and `deepl-scrap`,
   `translatepy` and `pydeeplx` are removed with their dependencies. (E2.2, in the log.)
 - [E2.3][desk] Make `deepl-api` the default translator in `srtranslator/__main__.py` (now
