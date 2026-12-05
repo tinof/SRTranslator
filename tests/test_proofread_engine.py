@@ -470,11 +470,16 @@ def test_haiku_bills_a_prompt_over_100k_tokens_at_five_times_its_rates():
     from srtranslator.proofread import cost
     from srtranslator.proofread.models import BackendUsage
 
-    usage = BackendUsage(prompt_tokens=120_000, output_tokens=14_000)
-    assert cost.compute_cost(usage, "claude-haiku-5-5") == pytest.approx(0.095)
-    assert cost.compute_cost(
+    # The surcharge is per request: the backend adds it for one long request, and a
+    # run's summed counts are priced at the base rates.
+    assert cost.long_prompt_surcharge(
+        BackendUsage(prompt_tokens=120_000, output_tokens=14_000), "claude-haiku-5-5"
+    ) == pytest.approx(0.076)
+    assert cost.long_prompt_surcharge(
         BackendUsage(prompt_tokens=90_000, output_tokens=14_000), "claude-haiku-5-5"
-    ) == pytest.approx(0.016)
+    ) == pytest.approx(0.0)
+    two_short_requests = BackendUsage(prompt_tokens=120_000, output_tokens=2_000)
+    assert cost.compute_cost(two_short_requests, "claude-haiku-5-5") == pytest.approx(0.013)
 
     long = cost.estimate("x" * 480_000, "claude-haiku-5-5", source_lang="en")
     short = cost.estimate("x" * 320_000, "claude-haiku-5-5", source_lang="en")

@@ -313,3 +313,19 @@ def test_an_answer_without_a_fallback_has_no_extra_cost():
         iteration("message", "claude-sonnet-5-5", input_tokens=20_000, output_tokens=1_200),
     ]
     assert review(claude.ClaudeBackend(FakeClient([plain]))).usage.extra_cost_usd == 0.0
+
+
+def test_one_long_haiku_request_carries_its_surcharge():
+    long = message(
+        [text('{"patches": []}')],
+        model="claude-haiku-5-5",
+        input_tokens=120_000,
+        output_tokens=14_000,
+        cache_read=0,
+        cache_creation=0,
+    )
+    response = review(claude.ClaudeBackend(FakeClient([long]), model="claude-haiku-5-5"))
+
+    from srtranslator.proofread import cost
+
+    assert cost.compute_cost(response.usage, "claude-haiku-5-5") == pytest.approx(0.095)

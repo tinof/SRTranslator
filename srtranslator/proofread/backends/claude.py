@@ -204,16 +204,23 @@ class ClaudeBackend:
         def count(field: str) -> int:
             return int(getattr(usage, field, 0) or 0)
 
+        from ..cost import long_prompt_surcharge
+
         cache_read = count("cache_read_input_tokens")
         # input_tokens counts only the uncached part. Thinking is billed inside
         # output_tokens, so there are no separate thought tokens to add.
-        return BackendUsage(
+        counts = BackendUsage(
             prompt_tokens=count("input_tokens") + cache_read + count("cache_creation_input_tokens"),
             output_tokens=count("output_tokens"),
             thoughts_tokens=0,
             cached_tokens=cache_read,
-            extra_cost_usd=ClaudeBackend._declined_cost(usage),
         )
+        # A long prompt is priced per request, so this request's surcharge is added
+        # here, where its own counts are still known.
+        counts.extra_cost_usd = ClaudeBackend._declined_cost(usage) + long_prompt_surcharge(
+            counts, str(getattr(message, "model", "") or "")
+        )
+        return counts
 
     @staticmethod
     def _declined_cost(usage: Any) -> float:

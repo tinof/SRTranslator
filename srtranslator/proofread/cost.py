@@ -126,11 +126,28 @@ def iteration_cost(item: object) -> float:
         output_tokens=count("output_tokens"),
         cached_tokens=cache_read,
     )
-    return compute_cost(usage, str(getattr(item, "model", "") or "")) or 0.0
+    model = str(getattr(item, "model", "") or "")
+    return (compute_cost(usage, model) or 0.0) + long_prompt_surcharge(usage, model)
 
 
 def compute_cost(usage: BackendUsage, model: str) -> float | None:
-    """Cost of a run that has happened, from the provider's own token counts."""
+    """Cost of a run that has happened, from the provider's own token counts.
+
+    The counts are summed over the run's requests, so they are priced at the base
+    rates; a backend adds a long request's surcharge to ``extra_cost_usd`` itself.
+    """
+    cost = _base_cost(usage, model)
+    return None if cost is None else cost + usage.extra_cost_usd
+
+
+def long_prompt_surcharge(usage: BackendUsage, model: str) -> float:
+    """What one request costs above its base rates when its prompt counts as long."""
+    factor = _long_prompt_factor(model, usage.prompt_tokens)
+    base = _base_cost(usage, model)
+    return 0.0 if factor == 1.0 or base is None else base * (factor - 1.0)
+
+
+def _base_cost(usage: BackendUsage, model: str) -> float | None:
     prices = PRICES.get(normalize_model(model))
     if prices is None:
         return None
@@ -144,7 +161,4 @@ def compute_cost(usage: BackendUsage, model: str) -> float | None:
         + usage.cached_tokens * cached_price
         + billed_output * output_price
     ) / 1_000_000
-    # The counts are summed over a run's requests, so a batched run is judged by
-    # its total: that can only over-state the cost, never under-state it.
-    cost *= _long_prompt_factor(model, usage.prompt_tokens)
-    return cost + usage.extra_cost_usd
+    return cost
