@@ -262,7 +262,8 @@ def build_srtranslator_argv(
         argv += ["--instruction-preset", preset]
     context = os.environ.get("SRTRANSLATOR_CONTEXT", "").strip()
     if context:
-        argv += ["--context", context[:MAX_CONTEXT_CHARS]]
+        # One token, so a value that starts with "-" is not read as an option.
+        argv.append(f"--context={context[:MAX_CONTEXT_CHARS]}")
     if state_path:
         argv += ["--no-proofread", "--proofread-state", str(state_path)]
     return argv

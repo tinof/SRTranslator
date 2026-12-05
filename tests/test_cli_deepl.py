@@ -431,8 +431,8 @@ def test_context_env_is_appended_to_argv(tmp_path, monkeypatch):
         tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi"
     )
 
-    assert "--context" not in without_context
-    assert with_context == [*without_context, "--context", text]
+    assert not any(arg.startswith("--context") for arg in without_context)
+    assert with_context == [*without_context, f"--context={text}"]
 
 
 @pytest.mark.parametrize("blank", ["", "   "])
@@ -445,7 +445,7 @@ def test_blank_context_env_leaves_argv_unchanged(tmp_path, monkeypatch, blank):
 
     argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
 
-    assert "--context" not in argv
+    assert not any(arg.startswith("--context") for arg in argv)
     assert argv == without_context
 
 
@@ -456,8 +456,7 @@ def test_overlong_context_env_is_truncated_to_max_chars(tmp_path, monkeypatch):
 
     argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
 
-    idx = argv.index("--context")
-    passed = argv[idx + 1]
+    passed = cli.build_parser().parse_args(argv).context
     assert trans_cli.MAX_CONTEXT_CHARS == 2000
     assert len(passed) == 2000
     assert passed == raw[:2000]
@@ -472,8 +471,16 @@ def test_deferred_proofread_argv_carries_context_env(tmp_path, monkeypatch):
         tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi", state_path=state
     )
 
-    idx = argv.index("--context")
-    assert argv[idx + 1] == text
+    assert f"--context={text}" in argv
     state_idx = argv.index("--proofread-state")
     assert argv[state_idx + 1] == str(state)
     assert "--no-proofread" in argv
+
+
+@pytest.mark.parametrize("value", ["-Dune", "--help", "-v"])
+def test_dash_led_context_env_parses_as_the_context(tmp_path, monkeypatch, value):
+    monkeypatch.setenv("SRTRANSLATOR_CONTEXT", value)
+
+    argv = trans_cli.build_srtranslator_argv(tmp_path / "a.srt", tmp_path / "a.fi.srt", "en", "fi")
+
+    assert cli.build_parser().parse_args(argv).context == value
