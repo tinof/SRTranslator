@@ -186,3 +186,47 @@ def test_an_oversized_batch_is_split_into_requests_of_max_items(fake_client):
 
     assert result == [f"translated line {i}" for i in range(120)]
     assert [len(call["text"]) for call in fake_client[0].calls] == [50, 50, 20]
+
+
+def test_batch_skips_empty_and_whitespace_texts(fake_client):
+    translator = DeeplApi("key")
+
+    result = translator.translate_batch(["Hello", "", "  ", "World"], "en", "fi")
+
+    assert result == ["translated Hello", "", "  ", "translated World"]
+    assert len(fake_client[0].calls) == 1
+    assert fake_client[0].calls[0]["text"] == ["Hello", "World"]
+
+
+@pytest.mark.parametrize("texts", [[], ["", "  ", "\n\t"]])
+def test_batch_of_only_empty_texts_sends_no_request(fake_client, texts):
+    translator = DeeplApi("key")
+
+    result = translator.translate_batch(texts, "en", "fi")
+
+    assert result == texts
+    assert fake_client[0].calls == []
+
+
+def test_batch_chunks_only_non_empty_texts_by_max_items(fake_client):
+    translator = DeeplApi("key")
+    texts = []
+    expected = []
+    for i in range(50):
+        texts.extend([f"line {i}", ""])
+        expected.extend([f"translated line {i}", ""])
+
+    result = translator.translate_batch(texts, "en", "fi")
+
+    assert result == expected
+    assert [len(call["text"]) for call in fake_client[0].calls] == [50]
+
+
+@pytest.mark.parametrize("text", ["", "  ", "\n\t"])
+def test_translate_single_skips_empty_or_whitespace_text(fake_client, text):
+    translator = DeeplApi("key")
+
+    result = translator.translate_single(text, "en", "fi")
+
+    assert result == text
+    assert fake_client[0].calls == []
