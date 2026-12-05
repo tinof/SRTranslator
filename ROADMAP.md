@@ -319,8 +319,8 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `selenium_utils.py` from `srtranslator/translators/` with their `-t` choices; remove `selenium`,
   `free_proxy`, `translatepy`, `PyDeepLX` and `webdriverdownloader` from `pyproject.toml` and
   `uv.lock`; and update `README.md`, `docs/` and `examples/`. Gate: `make check && make test`, and
-  `rg -il 'selenium|translatepy|pydeeplx|deepl.scrap|free_proxy|webdriverdownloader' srtranslator
-  pyproject.toml README.md docs examples` prints nothing.
+  `rg -il -g '!ROADMAP_LOG.md' 'selenium|translatepy|pydeeplx|deepl.scrap|free_proxy|webdriverdownloader'
+  srtranslator pyproject.toml README.md docs examples` prints nothing (the log keeps its history).
 - [E2.4][desk] Update `CLAUDE.md` (translator list and defaults) to match E2.3. Gate: `rg -n
   'deepl-scrap' CLAUDE.md` matches only what E2.3 kept. Needs: E2.3.
 
