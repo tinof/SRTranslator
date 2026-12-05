@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 
@@ -80,6 +81,14 @@ def test_proofread_only_never_builds_a_translator(
 def test_proofread_only_needs_a_source(translated_path):
     with pytest.raises(SystemExit):
         cli.main([translated_path, "--proofread-only", "-o", "fi"])
+
+
+def test_proofread_thinking_help_names_the_env_precedence():
+    action = next(
+        a for a in cli.build_parser()._actions if "--proofread-thinking" in a.option_strings
+    )
+    assert action.help is not None
+    assert "$SRTRANSLATOR_PROOFREAD_THINKING, $GEMINI_THINKING_LEVEL or medium" in action.help
 
 
 def test_source_without_proofread_only_is_an_error(translated_path, source_path):
@@ -214,3 +223,37 @@ def test_mismatched_files_report_an_error_instead_of_a_traceback(
     )
 
     assert code == 1
+
+
+def test_proofread_thinking_env_reaches_report_and_info_log(
+    monkeypatch, caplog, source_path, translated_path, patch_file, tmp_path
+):
+    monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_THINKING", "high")
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "low")
+    report_path = tmp_path / "r.json"
+
+    with caplog.at_level(logging.INFO, logger="srtranslator.proofread.engine"):
+        code = cli.main(
+            [
+                translated_path,
+                "--proofread-only",
+                "--source",
+                source_path,
+                "-o",
+                "fi",
+                "--proofread-backend",
+                "fake",
+                "--proofread-fake-patches",
+                patch_file,
+                "--proofread-report",
+                str(report_path),
+            ]
+        )
+
+    assert code == 0
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["thinking_level"] == "high"
+    assert report["model"] == "fake-model"
+    assert any(
+        "Proof-reading" in msg and "fake-model (thinking high)" in msg for msg in caplog.messages
+    )

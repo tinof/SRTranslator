@@ -52,6 +52,7 @@ def clear_env(monkeypatch):
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
         "SRTRANSLATOR_PROOFREAD_MODEL",
+        "SRTRANSLATOR_PROOFREAD_THINKING",
         "GEMINI_THINKING_LEVEL",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -94,6 +95,42 @@ def test_from_env_falls_back_to_an_api_key(monkeypatch, clear_env):
     assert recorded == {"api_key": "secret"}
     assert backend.model == "gemini-3.5-flash-lite"
     assert backend.thinking_level == "low"
+
+
+def test_proofread_thinking_env_beats_gemini_thinking_level(monkeypatch, clear_env):
+    monkeypatch.setenv("GEMINI_API_KEY", "secret")
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "low")
+    monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_THINKING", "high")
+    install_fake_client(monkeypatch, [])
+
+    assert gemini.default_thinking_level() == "high"
+    assert gemini.GeminiBackend.from_env().thinking_level == "high"
+
+
+@pytest.mark.parametrize("blank", [None, "", "   "])
+def test_blank_proofread_thinking_falls_back_to_gemini_thinking_level(
+    monkeypatch, clear_env, blank
+):
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "low")
+    if blank is not None:
+        monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_THINKING", blank)
+
+    assert gemini.default_thinking_level() == "low"
+
+
+@pytest.mark.parametrize(
+    ("proofread_value", "gemini_value"),
+    [(None, None), ("", ""), ("  ", "\t")],
+)
+def test_thinking_level_defaults_to_medium_when_unset_or_blank(
+    monkeypatch, clear_env, proofread_value, gemini_value
+):
+    if proofread_value is not None:
+        monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_THINKING", proofread_value)
+    if gemini_value is not None:
+        monkeypatch.setenv("GEMINI_THINKING_LEVEL", gemini_value)
+
+    assert gemini.default_thinking_level() == "medium"
 
 
 def test_from_env_without_credentials_is_unavailable(monkeypatch, clear_env):

@@ -300,7 +300,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Reasoning level of the reviewing model (Claude's effort). Default: "
-            f"$GEMINI_THINKING_LEVEL or medium, or {claude_backend.DEFAULT_EFFORT} for Claude"
+            "$SRTRANSLATOR_PROOFREAD_THINKING, $GEMINI_THINKING_LEVEL or medium, "
+            f"or {claude_backend.DEFAULT_EFFORT} for Claude"
         ),
     )
 

@@ -74,7 +74,11 @@ def default_model() -> str:
 
 
 def default_thinking_level() -> str:
-    return os.environ.get("GEMINI_THINKING_LEVEL") or DEFAULT_THINKING_LEVEL
+    for name in ("SRTRANSLATOR_PROOFREAD_THINKING", "GEMINI_THINKING_LEVEL"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return DEFAULT_THINKING_LEVEL
 
 
 def _is_retryable(error: Exception) -> bool:
