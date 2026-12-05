@@ -25,6 +25,7 @@ the files it changes, its gate runs unattended, and evidence only the owner can 
 |---|---|
 | `desk` | Code or doc work; needs nothing |
 | `owner` | Needs the owner: a decision, material or a test only they can run |
+| `batch` | Routed to `/ship:roadmap-batch` (unattended build); untagged steps go through `/ship:roadmap-next` |
 | `reassess` | A stop point: its outcome decides what follows, so the next run re-plans |
 | `deepl` | A live DeepL run (probe `deepl-key`); paid, so always with `owner` |
 | `gemini` | A live Gemini run (probe `gemini-creds`); paid, so always with `owner` |
@@ -155,7 +156,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `translation_memory_threshold` on `translate_text` (checked 2026-11-05);
   `srtranslator/translators/deepl_api.py` sends none of them. Whether a style rule works for
   Finnish, combines with `custom_instructions`, and beats the preset is unknown.
-- [Q4.1][desk] Add `--style-rule` and `--translation-memory` (with its threshold) in
+- [Q4.1][desk][batch] Add `--style-rule` and `--translation-memory` (with its threshold) in
   `srtranslator/__main__.py` and `srtranslator/translators/deepl_api.py`, and let
   `srtranslator/trans_cli.py` read them from `DEEPL_STYLE_RULE` and `DEEPL_TRANSLATION_MEMORY`; send
   each only when set. Gate: `make check && make test`, with tests on the request arguments and on
@@ -173,7 +174,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   for transubs; `default_thinking_level()` reads that variable
   (`srtranslator/proofread/backends/gemini.py:76`), so the add-on's proof-read likely runs at `low`,
   not the `medium` default (`gemini.py:21`).
-- [A1.1][desk] Read `SRTRANSLATOR_PROOFREAD_THINKING` before `GEMINI_THINKING_LEVEL` in
+- [A1.1][desk][batch] Read `SRTRANSLATOR_PROOFREAD_THINKING` before `GEMINI_THINKING_LEVEL` in
   `srtranslator/proofread/backends/gemini.py`, log the model and thinking level actually used, and
   add both to the report (`srtranslator/proofread/report.py`, new keys only). Gate: `make check &&
   make test`, with tests in `tests/test_proofread_gemini.py` for the precedence and the report keys.
@@ -205,16 +206,16 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 - **Status:** Open; three functions exceed 50 statements, no function lint runs in `make check`,
   and `CLAUDE.md` is over its byte budget.
-- [E1.1][desk] Turn on Ruff `PLR0915` with `lint.pylint.max-statements = 50` in `pyproject.toml`,
+- [E1.1][desk][batch] Turn on Ruff `PLR0915` with `lint.pylint.max-statements = 50` in `pyproject.toml`,
   and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `srtranslator/__main__.py:515`),
   `-- E1.3` (`run_proofread`, `srtranslator/proofread/engine.py:128`) and `-- E1.4`
   (`AssFile.translate`, `srtranslator/ass_file.py:247`). Gate: `make check` green, and a probe
   function with 51 statements makes `uv run ruff check` fail.
-- [E1.2][desk] Split `main` in `srtranslator/__main__.py` (85 statements) by phase and drop its
+- [E1.2][desk][batch] Split `main` in `srtranslator/__main__.py` (85 statements) by phase and drop its
   marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
-- [E1.3][desk] Split `run_proofread` in `srtranslator/proofread/engine.py` (72 statements) by phase
+- [E1.3][desk][batch] Split `run_proofread` in `srtranslator/proofread/engine.py` (72 statements) by phase
   and drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
-- [E1.4][desk] Split `AssFile.translate` in `srtranslator/ass_file.py` (52 statements) by phase and
+- [E1.4][desk][batch] Split `AssFile.translate` in `srtranslator/ass_file.py` (52 statements) by phase and
   drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
 - [E1.5][desk] Trim CLAUDE.md (21345 bytes, budget 8000): move detail to its topic doc or the log.
   Gate: `wc -c CLAUDE.md` at most 8000, and every moved section leaves a pointer to its topic doc
@@ -223,7 +224,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 ### E2: Input robustness and CLI defaults
 
 - **Status:** Open.
-- [E2.1][desk] In `decode_subtitle_bytes` (`srtranslator/preprocess.py`), detect UTF-16 without a
+- [E2.1][desk][batch] In `decode_subtitle_bytes` (`srtranslator/preprocess.py`), detect UTF-16 without a
   byte-order mark by the share of NUL bytes at even or odd offsets, as subtitle-translator does
   (`src/app/utils/encoding.ts:46-87` there), before chardet runs. Gate: `make check && make test`,
   with tests for UTF-16 LE and BE without a BOM and an unchanged cp1252 case.
