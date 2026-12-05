@@ -123,6 +123,8 @@ preset. `--glossary-id` applies a DeepL glossary; it is ignored when the source 
 `auto`, because a glossary belongs to a language pair.
 `--tag-handling-version v1|v2` asks DeepL for its old or its reworked XML tag algorithm; without
 it the request leaves the choice to the account default.
+`--style-rule ID` and `--translation-memory ID` apply a DeepL style rule list and translation
+memory; `--translation-memory-threshold N` (0-100) sets the memory's minimum match.
 
 `fix-finnish-subs` runs after saving only when the target language is Finnish. It is called
 with `--no-ai-review --width-limit 42 --max-cps 17 --cps-target 15` and writes its report to
@@ -139,7 +141,8 @@ usage: srtranslator [-h] [-i SRC_LANG] [-o DEST_LANG] [-v] [-vv] [-s] [-w WRAP_L
                     [--context CONTEXT]
                     [--model-type {quality_optimized,latency_optimized,prefer_quality_optimized}]
                     [--instruction TEXT] [--instruction-preset LANG] [--glossary-id ID]
-                    [--tag-handling-version {v1,v2}] [--no-external-fixer] [--proofread]
+                    [--tag-handling-version {v1,v2}] [--style-rule ID] [--translation-memory ID]
+                    [--translation-memory-threshold N] [--no-external-fixer] [--proofread]
                     [--no-proofread] [--proofread-only] [--source PATH] [--proofread-model NAME]
                     [--proofread-thinking {low,medium,high}]
                     [--proofread-min-severity {minor,major,critical}]
@@ -199,6 +202,12 @@ options:
   --tag-handling-version {v1,v2}
                         DeepL tag handling algorithm version (only for deepl-api). v2 is DeepL's
                         reworked XML tag algorithm; omit to use the account default
+  --style-rule ID       DeepL style rule ID to apply (only for deepl-api)
+  --translation-memory ID
+                        DeepL translation memory ID to apply (only for deepl-api)
+  --translation-memory-threshold N
+                        Minimum similarity percentage (0-100) for --translation-memory (only for
+                        deepl-api)
   --no-external-fixer   Disable running fix-finnish-subs after translation
 
 AI proof-reading:
@@ -272,6 +281,8 @@ srtranslator-trans                         # every .srt here without a language 
 - **Programme context**: when `SRTRANSLATOR_CONTEXT` is set, its text (at most 2,000
   characters) goes to DeepL as `--context`, for example
   `TV series: <name> | Season 1, Episode 2 | Genre: <genre>`. Context is not billed.
+- **Style rule and translation memory**: `DEEPL_STYLE_RULE` and `DEEPL_TRANSLATION_MEMORY`, when
+  set, go to DeepL as `--style-rule` and `--translation-memory`.
 - **Deferred proof-reading**: `--defer-proofread STATE` skips the AI proof-read of a single
   file and saves what it needs to `STATE`, so the translation is ready at once. A later
   `srtranslator-trans --polish STATE --output OUT` reviews it and needs no DeepL key. It always
