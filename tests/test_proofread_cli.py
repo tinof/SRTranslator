@@ -83,6 +83,14 @@ def test_proofread_only_needs_a_source(translated_path):
         cli.main([translated_path, "--proofread-only", "-o", "fi"])
 
 
+def test_proofread_thinking_help_names_the_env_precedence():
+    action = next(
+        a for a in cli.build_parser()._actions if "--proofread-thinking" in a.option_strings
+    )
+    assert action.help is not None
+    assert "$SRTRANSLATOR_PROOFREAD_THINKING, $GEMINI_THINKING_LEVEL or medium" in action.help
+
+
 def test_source_without_proofread_only_is_an_error(translated_path, source_path):
     with pytest.raises(SystemExit):
         cli.main([translated_path, "--source", source_path, "-o", "fi"])

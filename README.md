@@ -217,7 +217,8 @@ AI proof-reading:
                         gemini-3.8-flash, or claude-sonnet-5-5 with --proofread-backend claude
   --proofread-thinking {low,medium,high}
                         Reasoning level of the reviewing model (Claude's effort). Default:
-                        $GEMINI_THINKING_LEVEL or medium, or medium for Claude
+                        $SRTRANSLATOR_PROOFREAD_THINKING, $GEMINI_THINKING_LEVEL or medium, or
+                        medium for Claude
   --proofread-min-severity {minor,major,critical}
                         Ignore corrections below this severity. Default: minor
   --proofread-max-change FRACTION
@@ -393,6 +394,7 @@ export GEMINI_API_KEY=...
 
 # optional
 export SRTRANSLATOR_PROOFREAD_MODEL=gemini-3.8-flash
+export SRTRANSLATOR_PROOFREAD_THINKING=medium   # wins over GEMINI_THINKING_LEVEL
 export GEMINI_THINKING_LEVEL=medium
 ```
 
