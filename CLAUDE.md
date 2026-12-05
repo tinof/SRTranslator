@@ -48,7 +48,8 @@ The add-on (`/home/ubuntu/stremio-subtitles-add-on`) bind-mounts `/home/ubuntu/S
 (a symlink to this checkout) read-only at `/opt/SRTranslator` and installs it editable, so every `srtranslator-trans` job runs this working tree, branch included,
 with no restart. Switch back to `master` after branch work. The add-on's default engine is
 llm-subtrans (Gemini); this repo runs only when DeepL is picked in the dashboard, and it
-inherits the add-on's env (its `GEMINI_THINKING_LEVEL=low` also reaches the proof-read). Its DeepL
+inherits the add-on's env (its `GEMINI_THINKING_LEVEL=low` reaches the proof-read unless
+`SRTRANSLATOR_PROOFREAD_THINKING` is set). Its DeepL
 engine runs the command named by `TRANSLATE_BIN` as `<bin> -s <source> [-l <target>] <file>`.
 `srtranslator-trans` is the versioned replacement for the old `trans` script and is the value
 `TRANSLATE_BIN` should hold.
@@ -66,6 +67,8 @@ engine runs the command named by `TRANSLATE_BIN` as `<bin> -s <source> [-l <targ
 - Keep the `srtranslator-trans` interface stable. The add-on relies on `-s` and `-l`, the
   exit status, the output name `<name>.<lang>.srt`, and a `*.proofread.json` report in the
   output's directory (it globs for it). On failure it shows stdout and stderr to the user.
+  `SRTRANSLATOR_CONTEXT`, `DEEPL_STYLE_RULE` and `DEEPL_TRANSLATION_MEMORY` are optional; unset,
+  they change nothing (`README.md`, srtranslator-trans).
 - The deferred review is part of the same interface: `--defer-proofread STATE` and
   `--polish STATE --output OUT [--proofread-backend/-model/-thinking]`. `--polish` always
   writes `OUT.proofread.json`, writes `OUT` only when a patch applied and the fixer
@@ -325,8 +328,6 @@ See `docs/create_translator.md` and `examples/custom_translator.py`.
   `-t deepl-api`. `srtranslator-trans` already does.
 - **The `srt` library already accepts loose timecodes** (no milliseconds, `.` separators,
   single digits). Do not add a normaliser.
-- **deepl 1.32 supports `style_rule` and `translation_memory`** on `translate_text`; neither is
-  used yet (roadmap Q4).
 - **Do not migrate to rockbenben/subtitle-translator.** Its DeepL path sends no context,
   model, instructions or glossary, and by default posts the key to a third-party proxy
   (2026-11-05 comparison in `docs/ROADMAP_LOG.md`).
