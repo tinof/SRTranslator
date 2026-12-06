@@ -9,9 +9,9 @@ import traceback
 from .ass_file import AssFile
 
 # FIXER_ARGS and is_finnish are re-exported: callers and tests read them here.
-from .finishing import FIXER_ARGS as FIXER_ARGS
+from .finishing import FIXER_ARGS as FIXER_ARGS  # noqa: PLC0414 - re-export
 from .finishing import Layout, finish
-from .finishing import is_finnish as is_finnish
+from .finishing import is_finnish as is_finnish  # noqa: PLC0414 - re-export
 from .polish import write_state
 from .presets import instruction_preset
 from .proofread import ProofreadOptions, proofread_pair, proofread_srt_file
@@ -654,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
             LOG.error("Proof-reading was required (--proofread) but did not complete")
             return 3
         return 0
-    except Exception:
+    except Exception:  # noqa: BLE001 - any failure must save the backup
         if sub:
             sub.save_backup()
             LOG.error("Translation failed. Backup saved to %s", sub.backup_file)

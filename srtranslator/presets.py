@@ -14,12 +14,18 @@ from __future__ import annotations
 
 INSTRUCTION_PRESETS: dict[str, list[str]] = {
     "fi": [
-        "These are film and TV subtitles. Translate concisely and drop filler words "
-        "such as 'you know', 'well', 'I mean' and 'like'.",
-        "Address one person with informal 'sinä' forms. Use 'te' only for a group, or "
-        "for a clearly formal situation such as a stranger addressed as sir or doctor.",
-        "Use natural, idiomatic Finnish. Translate the meaning, not the English "
-        "sentence structure.",
+        (
+            "These are film and TV subtitles. Translate concisely and drop filler words "
+            "such as 'you know', 'well', 'I mean' and 'like'."
+        ),
+        (
+            "Address one person with informal 'sinä' forms. Use 'te' only for a group, or "
+            "for a clearly formal situation such as a stranger addressed as sir or doctor."
+        ),
+        (
+            "Use natural, idiomatic Finnish. Translate the meaning, not the English "
+            "sentence structure."
+        ),
         "Keep the tone of the original, including sarcasm and humour.",
         "Match the strength of any profanity: do not make it stronger or milder.",
         "Keep personal names and place names as they are in the source.",

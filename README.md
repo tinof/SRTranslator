@@ -29,6 +29,7 @@ import os
 
 # SRT File
 from srtranslator import SrtFile
+
 # ASS File
 from srtranslator import AssFile
 
@@ -42,8 +43,8 @@ Initialize translator:
 translator = DeeplApi(
     api_key="your-api-key",
     model_type="quality_optimized",  # Uses next-gen model for better morphology
-    preserve_formatting=True,        # Keeps punctuation and casing
-    tag_handling="xml",              # Protects markup from corruption
+    preserve_formatting=True,  # Keeps punctuation and casing
+    tag_handling="xml",  # Protects markup from corruption
 )
 ```
 
@@ -68,11 +69,11 @@ sub.translate(translator, "en", "fi")
 # Post-process with CPS-aware wrapping and validation (recommended for Finnish)
 result = sub.postprocess(
     target_language="fi",
-    use_cps_wrapping=True,   # Calculate line wrap based on subtitle duration
-    target_cps=17.0,         # 17 chars/sec is comfortable for Finnish
+    use_cps_wrapping=True,  # Calculate line wrap based on subtitle duration
+    target_cps=17.0,  # 17 chars/sec is comfortable for Finnish
     max_lines=2,
-    validate_output=True,    # Check for CPS violations
-    check_formality=True,    # Detect mixed sinä/te within scenes
+    validate_output=True,  # Check for CPS violations
+    check_formality=True,  # Detect mixed sinä/te within scenes
 )
 
 # Print any quality warnings
