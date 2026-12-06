@@ -45,15 +45,12 @@ something changed. A **Checked** bullet (date, commit, `file:line`) on each exam
 run re-check only what changed since that commit.
 
 ### Next up (checked 2026-12-06 at master@a36b01d)
-<!-- roadmap-next: rev=7 scope=all config=d8d50327c58d probes=deepl-key:fail,gemini-creds:fail ready=c740ad4b0fd5 -->
+<!-- roadmap-next: rev=7 scope=all config=d8d50327c58d probes=deepl-key:fail,gemini-creds:fail ready=5f2b8e7acc4c -->
 
-1. **Q1.2 Evaluation scorer.** Gate: `make check && make test`, with fixtures for each metric.
-   Why: first startable step of priority 3; the Focus (E4, E2.3, A1.1) has no startable step left.
-   Branch: `feat/q1-2-evaluation-scorer`.
-2. **Q2.1 Sentence groups behind `--sentence-groups`.** Gate: `make check && make test` with the
+1. **Q2.1 Sentence groups behind `--sentence-groups`.** Gate: `make check && make test` with the
    step's fake-translator tests. Why: first startable step of priority 4. Branch:
    `feat/q2-1-sentence-groups`.
-3. **A3.1 Record the measurements behind length rejections.** Gate: `make check && make test`, with
+2. **A3.1 Record the measurements behind length rejections.** Gate: `make check && make test`, with
    tests for both reasons and the existing report keys. Why: first startable step of priority 5.
    Branch: `feat/a3-1-length-rejection-detail`.
 
@@ -114,19 +111,14 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### Q1: Evaluation set and scorer
 
-- **Status:** Open; quality has only been judged by eye.
+- **Status:** Partial; the scorer `python -m srtranslator.evaluate` exists (Q1.2, in the log);
+  the evaluation set (Q1.1) and the baseline (Q1.3) are open.
 - The 2026-11-05 comparison with subtitle-translator (log) found no measured basis for "not very
   high quality", and could not say whether DeepL or llm-subtrans output was the weak one.
 - [Q1.1][owner] Pick three English source episodes of different kinds (dialogue-heavy drama, fast
   comedy, action) and, where one exists, a professional Finnish subtitle for each; put them under
   `/home/ubuntu/srtranslator-eval/<title>/` as `source.en.srt` and `reference.fi.srt`. Gate: the
   three `source.en.srt` files exist.
-- [Q1.2][desk] Add `srtranslator/evaluate.py` (run as `python -m srtranslator.evaluate`) with
-  `tests/test_evaluate.py`: for a source, a candidate and an optional reference SRT, report cue-count
-  match, empty and untranslated cues, lines over 42 characters, cues over 17 characters per second,
-  broken dialogue dashes, mixed sinä/te forms, and chrF against the reference when given; also
-  write a side-by-side TSV for blind reading. Pure Python, no new runtime dependency (the add-on
-  installs with `--no-deps`). Gate: `make check && make test`, with fixtures for each metric.
 - [Q1.3][owner][deepl][gemini][reassess] Baseline on the Q1.1 set: `srtranslator-trans` (DeepL,
   preset, proof-read), llm-subtrans through the add-on's transubs, and llm-subtrans followed by
   `srtranslator --proofread-only`; score each with Q1.2 and blind-rate 30 random cues per file.
