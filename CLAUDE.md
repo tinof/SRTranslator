@@ -84,6 +84,7 @@ SRTranslator/
 │   ├── trans_cli.py        # srtranslator-trans: Plex-style names, MKV extraction, batches
 │   ├── finishing.py        # Wrap, save and fix-finnish-subs, shared by both runs
 │   ├── polish.py           # Deferred review: state file, --polish run
+│   ├── evaluate.py         # Offline scorer: python -m srtranslator.evaluate
 │   ├── srt_file.py         # SRT subtitle handling, request planning, context, checks
 │   ├── preprocess.py       # Decoding, markup and italics, SDH filter, fragment merging
 │   ├── presets.py          # DeepL custom-instruction presets (only "fi")
