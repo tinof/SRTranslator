@@ -254,8 +254,38 @@ def _restore(text: str) -> str:
 
 #: Capitalised words that open real dialogue before a colon ("OK: fine").
 _NOT_SPEAKERS = frozenset(
-    "OK OKAY NO YES TV PS PM AM AD UK US USA EU UN FBI CIA NSA DEA ATF NYPD LAPD "
-    "CEO DJ ID IT PC GPS DNA SOS VIP".split()
+    [
+        "OK",
+        "OKAY",
+        "NO",
+        "YES",
+        "TV",
+        "PS",
+        "PM",
+        "AM",
+        "AD",
+        "UK",
+        "US",
+        "USA",
+        "EU",
+        "UN",
+        "FBI",
+        "CIA",
+        "NSA",
+        "DEA",
+        "ATF",
+        "NYPD",
+        "LAPD",
+        "CEO",
+        "DJ",
+        "ID",
+        "IT",
+        "PC",
+        "GPS",
+        "DNA",
+        "SOS",
+        "VIP",
+    ]
 )
 
 #: Sound-effect groups: "(laughs)", "[door slams]", "*sighs*", "/off/". Non-greedy,

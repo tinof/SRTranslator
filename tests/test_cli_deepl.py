@@ -1,6 +1,8 @@
 """The deepl-api command line: key source, presets, output path, Finnish fixer."""
 
 import json
+from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -21,7 +23,7 @@ How are you?
 class CapturingTranslator:
     """Stands in for DeeplApi and records what main() built it with."""
 
-    built: dict = {}
+    built: ClassVar[dict] = {}
     max_char = 5000
     max_items = 50
 
@@ -287,7 +289,7 @@ def test_trans_runs_the_full_pipeline_without_the_key(tmp_path, monkeypatch):
     def fake_main(argv):
         seen.append(argv)
         out = argv[argv.index("--output") + 1]
-        open(out, "w", encoding="utf-8").write(SOURCE)
+        Path(out).write_text(SOURCE, encoding="utf-8")
         return 0
 
     monkeypatch.setattr(trans_cli.srtranslator_cli, "main", fake_main)
@@ -348,7 +350,7 @@ def _fake_pipeline(monkeypatch, seen):
     def fake_main(argv):
         seen.append(argv)
         out = argv[argv.index("--output") + 1]
-        open(out, "w", encoding="utf-8").write(SOURCE)
+        Path(out).write_text(SOURCE, encoding="utf-8")
         return 0
 
     monkeypatch.setattr(trans_cli.srtranslator_cli, "main", fake_main)

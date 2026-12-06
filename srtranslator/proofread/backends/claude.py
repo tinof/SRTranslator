@@ -103,7 +103,7 @@ class ClaudeBackend:
             )
         try:
             client = anthropic.Anthropic(api_key=key)
-        except Exception as error:  # noqa: BLE001 - client errors are untyped
+        except Exception as error:  # Client errors are untyped.
             raise BackendUnavailable(f"Could not build a Claude client: {error}") from error
 
         return cls(

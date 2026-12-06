@@ -141,8 +141,10 @@ def build_transcript(document: ProofreadDocument) -> str:
 
     lines = [
         f"PROGRAMME: {document.name or 'subtitle'}",
-        f"SOURCE: {document.source_lang}   TARGET: {document.target_lang}   "
-        f"CUES: {len(document.cues)}",
+        (
+            f"SOURCE: {document.source_lang}   TARGET: {document.target_lang}   "
+            f"CUES: {len(document.cues)}"
+        ),
         "",
     ]
 

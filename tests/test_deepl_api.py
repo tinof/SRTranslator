@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-import srtranslator.translators.deepl_api as deepl_api
+from srtranslator.translators import deepl_api
 from srtranslator.translators.deepl_api import DeeplApi
 
 

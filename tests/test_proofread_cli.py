@@ -1,5 +1,6 @@
 import json
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -53,7 +54,7 @@ def test_proofread_only_never_builds_a_translator(
     monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-api", ExplodingTranslator)
     # No key either: this path must return before deepl-api asks for one.
     monkeypatch.delenv("DEEPL_API_KEY", raising=False)
-    original = open(translated_path, encoding="utf-8").read()
+    original = Path(translated_path).read_text(encoding="utf-8")
 
     code = cli.main(
         [
@@ -73,10 +74,10 @@ def test_proofread_only_never_builds_a_translator(
     )
 
     assert code == 0
-    written = open(translated_path, encoding="utf-8").read()
+    written = Path(translated_path).read_text(encoding="utf-8")
     assert "Näin hänen lähtevän pankista." in written
     assert "Sitten meillä ei ole mitään." in written
-    assert open(f"{translated_path}.bak", encoding="utf-8").read() == original
+    assert Path(f"{translated_path}.bak").read_text(encoding="utf-8") == original
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["status"] == "applied"
 
 

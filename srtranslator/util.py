@@ -10,7 +10,7 @@ def show_progress(total: int, progress: int):
     progress = float(progress) / float(total)
     if progress >= 1.0:
         progress, status = 1, "\r\n"
-    block = int(round(barLength * progress))
+    block = round(barLength * progress)
     text = "\r[{}] {:.0f}% {}".format(
         "#" * block + "-" * (barLength - block), round(progress * 100, 0), status
     )

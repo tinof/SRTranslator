@@ -53,7 +53,7 @@ class AssFile:
 
     def load_from_file(self, input_file):
         ass_file = pyass.load(input_file)
-        ass_file.events = sorted(ass_file.events, key=lambda e: (e.start))
+        ass_file.events = sorted(ass_file.events, key=lambda e: e.start)
         return self._clean_subs_content(ass_file)
 
     def _get_next_chunk(self, chunk_size: int = 4500) -> Generator:
@@ -276,11 +276,9 @@ class AssFile:
                 scene_map[sub_idx] = (scene_idx, start_idx, end_idx)
 
         # For each chunk of the file (based on the translator capabilities)
-        chunk_num = 0
         current_subtitle_idx = self.start_from
 
-        for subs_slice in self._get_next_chunk(translator.max_char):
-            chunk_num += 1
+        for chunk_num, subs_slice in enumerate(self._get_next_chunk(translator.max_char), start=1):
             chunk_start_idx = current_subtitle_idx
             chunk_end_idx = current_subtitle_idx + len(subs_slice) - 1
 

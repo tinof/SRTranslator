@@ -9,13 +9,13 @@ see [ASS files](#ass-files) below.
 
 ```python
 # srtranslator/srt_file.py
-SCENE_GAP_SECONDS = 30.0       # A silence this long starts a new scene
-CONTEXT_CHARS_BEFORE = 4000    # Source text before the request
-CONTEXT_CHARS_AFTER = 2000     # Source text after the request
+SCENE_GAP_SECONDS = 30.0  # A silence this long starts a new scene
+CONTEXT_CHARS_BEFORE = 4000  # Source text before the request
+CONTEXT_CHARS_AFTER = 2000  # Source text after the request
 
 # srtranslator/translators/deepl_api.py (class DeeplApi)
-max_char = 5000                # Characters per request
-max_items = 50                 # Cues per request, DeepL's documented limit
+max_char = 5000  # Characters per request
+max_items = 50  # Cues per request, DeepL's documented limit
 ```
 
 These are module constants and class attributes, not CLI options. `_build_deepl_context()`
@@ -159,10 +159,10 @@ The limits for fragment merging are in `srtranslator/preprocess.py`, ported from
 
 ```python
 MERGE_MAX_FRAGMENT_SECONDS = 1.5  # One of the two cues must be this short
-MERGE_MAX_GAP_SECONDS = 0.3       # Gap between them
-MERGE_MAX_TOTAL_SECONDS = 6.0     # Length of the merged cue
-MERGE_MAX_CHARS = 84              # Characters in the merged cue
-MERGE_MAX_CPS = 17.0              # Reading speed of the merged cue
+MERGE_MAX_GAP_SECONDS = 0.3  # Gap between them
+MERGE_MAX_TOTAL_SECONDS = 6.0  # Length of the merged cue
+MERGE_MAX_CHARS = 84  # Characters in the merged cue
+MERGE_MAX_CPS = 17.0  # Reading speed of the merged cue
 ```
 
 The first cue must not end a sentence, and neither cue may be dash dialogue.
@@ -222,11 +222,11 @@ declined review can be finished by another Claude model; the report then names t
 ### Defaults and when to change them
 
 ```python
-model                 = "gemini-3.8-flash"  # --proofread-model
-thinking_level        = "medium"            # --proofread-thinking
-min_severity          = "minor"             # --proofread-min-severity
-max_change_fraction   = 0.30                # --proofread-max-change
-max_cost_usd          = 0.50                # --proofread-max-cost
+model = "gemini-3.8-flash"  # --proofread-model
+thinking_level = "medium"  # --proofread-thinking
+min_severity = "minor"  # --proofread-min-severity
+max_change_fraction = 0.30  # --proofread-max-change
+max_cost_usd = 0.50  # --proofread-max-cost
 ```
 
 **Thinking level.** `medium` is the default because choosing the right sense of an ambiguous

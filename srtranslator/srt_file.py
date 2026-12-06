@@ -1,3 +1,4 @@
+import itertools
 import logging
 import os
 import re
@@ -327,7 +328,7 @@ class SrtFile:
         blocks: list[tuple[int, int]] = []
         scene_starts = [s for s in self._detect_scenes() if s > start]
         bounds = [start, *scene_starts, end + 1]
-        for first, next_first in zip(bounds, bounds[1:], strict=False):
+        for first, next_first in itertools.pairwise(bounds):
             blocks.extend(split(first, next_first - 1))
 
         chunks: list[tuple[int, int]] = []
@@ -670,7 +671,7 @@ class SrtFile:
         check_formality: bool = True,
         run_external_fixer: bool = False,
         external_fixer_cmd: str = "fix-finnish-subs",
-        fixer_args: list = None,
+        fixer_args: list | None = None,
     ) -> dict:
         """Post-process translated subtitles with language-specific optimizations.
 
@@ -729,7 +730,7 @@ class SrtFile:
         self,
         filepath: str,
         command: str = "fix-finnish-subs",
-        args: list = None,
+        args: list | None = None,
     ) -> dict:
         """Run an external post-processing command on a saved subtitle file.
 

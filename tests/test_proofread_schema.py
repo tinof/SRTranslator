@@ -2,14 +2,14 @@ import pytest
 
 pytest.importorskip("pydantic")
 
-from srtranslator.proofread.models import CATEGORIES, SEVERITIES  # noqa: E402
-from srtranslator.proofread.prompt import (  # noqa: E402
+from srtranslator.proofread.models import CATEGORIES, SEVERITIES
+from srtranslator.proofread.prompt import (
     build_system_instruction,
     build_transcript,
     build_user_content,
     prompt_digest,
 )
-from srtranslator.proofread.schema import (  # noqa: E402
+from srtranslator.proofread.schema import (
     ProofreadResponse,
     parse_response,
     response_schema,

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -243,7 +244,7 @@ def test_usage_is_summed_across_batches():
 
 
 def test_pair_mode_edits_in_place_and_keeps_a_backup(source_path, translated_path, tmp_path):
-    original = open(translated_path, encoding="utf-8").read()
+    original = Path(translated_path).read_text(encoding="utf-8")
 
     result = proofread_pair(
         source_path,
@@ -255,11 +256,11 @@ def test_pair_mode_edits_in_place_and_keeps_a_backup(source_path, translated_pat
     )
 
     assert result.status == "applied"
-    written = open(translated_path, encoding="utf-8").read()
+    written = Path(translated_path).read_text(encoding="utf-8")
     assert "Näin hänen lähtevän pankista." in written
     # Everything the review did not touch is untouched.
     assert "-Oletko varma?\n-Aivan varma." in written
-    assert open(f"{translated_path}.bak", encoding="utf-8").read() == original
+    assert Path(f"{translated_path}.bak").read_text(encoding="utf-8") == original
 
 
 def test_pair_mode_keeps_the_line_breaks_a_correction_came_back_with(
@@ -284,7 +285,7 @@ def test_pair_mode_keeps_the_line_breaks_a_correction_came_back_with(
         "fi",
     )
 
-    assert "Näin hänen lähtevän\npankista." in open(translated_path, encoding="utf-8").read()
+    assert "Näin hänen lähtevän\npankista." in Path(translated_path).read_text(encoding="utf-8")
 
 
 def test_pair_mode_rewraps_a_long_correction(source_path, translated_path, tmp_path):
@@ -306,14 +307,14 @@ def test_pair_mode_rewraps_a_long_correction(source_path, translated_path, tmp_p
         "fi",
     )
 
-    written = open(translated_path, encoding="utf-8").read()
+    written = Path(translated_path).read_text(encoding="utf-8")
     assert "Hän otti salkun\nmukaansa sinne." in written
 
 
 def test_pair_mode_leaves_the_file_alone_when_nothing_is_accepted(
     source_path, translated_path, tmp_path
 ):
-    original = open(translated_path, encoding="utf-8").read()
+    original = Path(translated_path).read_text(encoding="utf-8")
     stale = dict(BANK_PATCH, before="Jotain aivan muuta.")
 
     result = proofread_pair(
@@ -327,7 +328,7 @@ def test_pair_mode_leaves_the_file_alone_when_nothing_is_accepted(
 
     assert result.applied == []
     assert result.rejected[0].reason == "stale_precondition"
-    assert open(translated_path, encoding="utf-8").read() == original
+    assert Path(translated_path).read_text(encoding="utf-8") == original
     assert not (tmp_path / "movie_fi.srt.bak").exists()
 
 
@@ -337,7 +338,7 @@ def test_pair_mode_leaves_the_file_alone_when_nothing_is_accepted(
 def test_a_report_path_may_not_overwrite_a_subtitle(source_path, translated_path):
     """The report is written with mode "w". Aimed at a subtitle it replaced it
     with JSON, and a dry run did it too, with no backup."""
-    original = open(translated_path, encoding="utf-8").read()
+    original = Path(translated_path).read_text(encoding="utf-8")
 
     with pytest.raises(ProofreadError) as error:
         proofread_pair(
@@ -350,11 +351,11 @@ def test_a_report_path_may_not_overwrite_a_subtitle(source_path, translated_path
         )
 
     assert "would overwrite" in str(error.value)
-    assert open(translated_path, encoding="utf-8").read() == original
+    assert Path(translated_path).read_text(encoding="utf-8") == original
 
 
 def test_a_report_path_may_not_overwrite_the_source(source_path, translated_path):
-    original = open(source_path, encoding="utf-8").read()
+    original = Path(source_path).read_text(encoding="utf-8")
     with pytest.raises(ProofreadError):
         proofread_pair(
             source_path,
@@ -364,7 +365,7 @@ def test_a_report_path_may_not_overwrite_the_source(source_path, translated_path
             "en",
             "fi",
         )
-    assert open(source_path, encoding="utf-8").read() == original
+    assert Path(source_path).read_text(encoding="utf-8") == original
 
 
 def test_the_report_path_is_checked_before_the_model_is_called(source_path, translated_path):

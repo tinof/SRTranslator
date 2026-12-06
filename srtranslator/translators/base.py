@@ -11,7 +11,7 @@ class Translator(ABC):
         text: str,
         source_language: str,
         destination_language: str,
-        context: str = None,
+        context: str | None = None,
     ) -> str:
         if isinstance(text, list):
             return self.translate_batch(text, source_language, destination_language, context)
@@ -22,7 +22,7 @@ class Translator(ABC):
         text: list,
         source_language: str,
         destination_language: str,
-        context: str = None,
+        context: str | None = None,
     ) -> list:
         # Default implementation: join and split
         joined = "\n".join(text)
@@ -38,12 +38,11 @@ class Translator(ABC):
         text: str,
         source_language: str,
         destination_language: str,
-        context: str = None,
+        context: str | None = None,
     ) -> str: ...
 
     def quit(self):
         """Cleanup resources. Subclasses can override."""
-        pass
 
 
 class TimeOutException(Exception):

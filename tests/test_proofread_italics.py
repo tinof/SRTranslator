@@ -1,5 +1,7 @@
 """The proof-reader never sees markup, and italics survive its corrections."""
 
+from pathlib import Path
+
 import pytest
 
 from srtranslator.proofread.backends.fake import FakeBackend
@@ -101,7 +103,7 @@ def test_pair_mode_reapplies_whole_cue_italics(tmp_path, write_srt):
         "en", "fi",
     )  # fmt: skip
 
-    assert "<i>Näin hänen lähtevän pankista.</i>" in open(translated, encoding="utf-8").read()
+    assert "<i>Näin hänen lähtevän pankista.</i>" in Path(translated).read_text(encoding="utf-8")
 
 
 def test_flagged_cues_get_a_check_line(in_flight):

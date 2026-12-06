@@ -143,7 +143,7 @@ class GeminiBackend:
             )
             try:
                 client = genai.Client(vertexai=True, project=project, location=location)
-            except Exception as error:  # noqa: BLE001 - auth failures are untyped
+            except Exception as error:  # Auth failures are untyped.
                 raise BackendUnavailable(f"Could not reach Vertex AI: {error}") from error
             LOG.debug(
                 "Proof-reading through Vertex AI (project=%s, location=%s)", project, location
@@ -157,7 +157,7 @@ class GeminiBackend:
                 )
             try:
                 client = genai.Client(api_key=key)
-            except Exception as error:  # noqa: BLE001 - client errors are untyped
+            except Exception as error:  # Client errors are untyped.
                 raise BackendUnavailable(f"Could not build a Gemini client: {error}") from error
             LOG.debug("Proof-reading through the Gemini Developer API")
 

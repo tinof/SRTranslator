@@ -284,3 +284,24 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   abstract method. The `Dockerfile` still copies a missing `requirements.txt` (older, not fixed).
   Built by the main session after a Gemini 4 Neon plan check; CodeRabbit and the Neon extra pass
   said LGTM.
+
+## 2026-12-06: E4.6 Upgrade the lock and fix the new lint (PR #23)
+
+- [E4.6][desk] Run `uv lock --upgrade` (`uv.lock`; `chardet` stays under its `<6` pin, see
+  `CLAUDE.md`) and fix what the newer `ruff` and `basedpyright` report in `srtranslator/` and
+  `tests/`. Behind on 2026-12-05: `google-genai`, `pydantic`, `ruff` (0.14.14), `basedpyright`
+  (1.37.2) and `pytest` (9.0.2). Gate: `make check && make test`, and `uv tree --outdated --depth 1`
+  lists only `chardet`. Needs: E2.3.
+- **Decided 2026-12-06 (agent, recommended; owner may override):** E4.6 adds offline
+  `google-genai` contract tests (`tests/test_gemini_contract.py`) for the move to 3.x, as E4.2
+  did for `deepl`; not taken: relying on the fake-client tests alone.
+- Evidence: `make check && make test` (356 passed) on Python 3.12 and CI on PR #23; pytest on
+  3.10 (`google-genai` 2.33.0) and 3.11 (3.7.0); `uv tree --outdated --depth 1` lists only
+  `chardet` 5.2.0. Lock: ruff 0.17.6, basedpyright 1.40.2, pytest 9.2.0, pydantic 2.14.4,
+  google-genai 3.7.0 (2.33.0 on Python 3.10, where 3.x does not install); `deepl` stays 2.0.0.
+- Resolution: ruff 0.17 enables a larger default rule set and formats Python code blocks in
+  Markdown; all 42 findings are fixed in code with behaviour unchanged, except `main()`'s broad
+  backup handler and two re-exports in `__main__.py`, kept with a reasoned `noqa`. New
+  `tests/test_gemini_contract.py` checks every SDK call and field the Gemini backend uses. Added
+  E4.8 for the add-on image. Built by the main session after a Gemini 4 Neon plan check;
+  CodeRabbit and the Neon extra pass said LGTM.
