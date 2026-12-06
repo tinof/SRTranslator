@@ -339,6 +339,10 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   translator (E2.3) and its `CLAUDE.md` lines (E2.4) are open.
 - **Decided 2026-12-05 (owner):** `deepl-api` becomes the plain CLI's default, and `deepl-scrap`,
   `translatepy` and `pydeeplx` are removed with their dependencies. (E2.2, in the log.)
+- **Decided 2026-12-06 (agent, recommended; owner may override):** E2.3 also removes the flags
+  that only served the removed translators (`-s/--show-browser`, `--proxies`, `MOZ_HEADLESS`),
+  deletes the scraper-only `examples/custom_proxy.py` and `examples/tor_service.py`, and drops the
+  browser setup from `Dockerfile` and `docker-compose.yml.example`; not kept as no-op flags.
 - **Checked 2026-12-06 @4619638:** besides the step's files, `-s/--show-browser`
   (`srtranslator/__main__.py:80`, `configure_headless` `:422`) and `--proxies` (`:168`, `:617`)
   serve only the removed translators; `tests/test_proofread_cli.py:53,125,163` and
