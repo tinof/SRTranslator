@@ -44,17 +44,18 @@ what it learned changes the plan, and `/ship:roadmap-next` confirms it instead o
 something changed. A **Checked** bullet (date, commit, `file:line`) on each examined item lets a later
 run re-check only what changed since that commit.
 
-### Next up (checked 2026-12-06 at master@9b187cf)
+### Next up (checked 2026-12-06 at master@a36b01d)
 <!-- roadmap-next: rev=7 scope=all config=d8d50327c58d probes=deepl-key:fail,gemini-creds:fail ready=c740ad4b0fd5 -->
 
 1. **Q1.2 Evaluation scorer.** Gate: `make check && make test`, with fixtures for each metric.
-   Why: first startable step of priority 3. Branch: `feat/q1-2-evaluation-scorer`.
+   Why: first startable step of priority 3; the Focus (E4, E2.3, A1.1) has no startable step left.
+   Branch: `feat/q1-2-evaluation-scorer`.
 2. **Q2.1 Sentence groups behind `--sentence-groups`.** Gate: `make check && make test` with the
    step's fake-translator tests. Why: first startable step of priority 4. Branch:
    `feat/q2-1-sentence-groups`.
-
-**Reassess:** new-defect (E4.6, PR #23): E4.8 added; the add-on image runs `google-genai` 2.34.0
-while the lock now installs 3.7.0.
+3. **A3.1 Record the measurements behind length rejections.** Gate: `make check && make test`, with
+   tests for both reasons and the existing report keys. Why: first startable step of priority 5.
+   Branch: `feat/a3-1-length-rejection-detail`.
 
 ### Waiting for the owner
 
