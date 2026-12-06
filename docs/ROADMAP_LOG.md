@@ -305,3 +305,20 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   `tests/test_gemini_contract.py` checks every SDK call and field the Gemini backend uses. Added
   E4.8 for the add-on image. Built by the main session after a Gemini 4 Neon plan check;
   CodeRabbit and the Neon extra pass said LGTM.
+
+## 2026-12-06: Q1.2 Evaluation scorer (PR #24)
+
+- [Q1.2][desk] Add `srtranslator/evaluate.py` (run as `python -m srtranslator.evaluate`) with
+  `tests/test_evaluate.py`: for a source, a candidate and an optional reference SRT, report cue-count
+  match, empty and untranslated cues, lines over 42 characters, cues over 17 characters per second,
+  broken dialogue dashes, mixed sinä/te forms, and chrF against the reference when given; also
+  write a side-by-side TSV for blind reading. Pure Python, no new runtime dependency (the add-on
+  installs with `--no-deps`). Gate: `make check && make test`, with fixtures for each metric.
+- Evidence: `make check && make test` (370 passed, 14 in `tests/test_evaluate.py`) and CI on
+  PR #24. chrF matches sacrebleu on "abcdef"/"abcdefg" (77.57), "abcdef"/"abcxyz" (19.17),
+  "a"/"ab" (55.56) and "Hei"/"Heimo" (53.35).
+- Resolution: new `srtranslator/evaluate.py` (stdout summary, `--json`, blind `--tsv`) and a
+  README section. Gemini built it through T3; CodeRabbit's two findings (chrF order rule, missing
+  sinä/te case forms) were fixed with tests. Open P2 notes from the Claude review, for Q1.3:
+  sinä/te is judged per file, not per scene, so most real files read as mixed; source cues pair
+  by position, so one added or dropped cue shifts every later comparison.
