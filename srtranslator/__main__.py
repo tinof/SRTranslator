@@ -22,9 +22,6 @@ from .proofread.models import ProofreadError
 from .srt_file import SrtFile
 from .translators.base import Translator
 from .translators.deepl_api import DeeplApi
-from .translators.deepl_scrap import DeeplTranslator
-from .translators.pydeeplx import PyDeepLX
-from .translators.translatepy import TranslatePy
 
 LOG = logging.getLogger("srtranslator")
 
@@ -78,13 +75,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
-        "-s",
-        "--show-browser",
-        action="store_true",
-        help="Show browser window (Selenium-based translators)",
-    )
-
-    parser.add_argument(
         "-w",
         "--wrap-limit",
         type=int,
@@ -128,17 +118,17 @@ def build_parser() -> argparse.ArgumentParser:
         "-t",
         "--translator",
         type=str,
-        choices=["deepl-scrap", "translatepy", "deepl-api", "pydeeplx"],
-        help="Built-in translator to use",
-        default="deepl-scrap",
+        choices=["deepl-api"],
+        help="Built-in translator to use. Default: deepl-api",
+        default="deepl-api",
     )
 
     parser.add_argument(
         "--auth",
         type=str,
         help=(
-            "API key if needed by the translator. deepl-api reads $DEEPL_API_KEY when "
-            "this is omitted, which keeps the key out of the process list"
+            "DeepL API key. $DEEPL_API_KEY is read when this is omitted, which keeps the "
+            "key out of the process list"
         ),
     )
 
@@ -166,15 +156,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
-        "--proxies",
-        action="store_true",
-        help="Use proxy by default for pydeeplx",
-    )
-
-    parser.add_argument(
         "--context",
         type=str,
-        help="Context for DeepL translation (only for deepl-api)",
+        help="Context for DeepL translation",
     )
 
     parser.add_argument(
@@ -183,7 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["quality_optimized", "latency_optimized", "prefer_quality_optimized"],
         default="quality_optimized",
         help=(
-            "DeepL model type (only for deepl-api). quality_optimized is the "
+            "DeepL model type. quality_optimized is the "
             "next-generation model and the default. latency_optimized is the faster "
             "classic model. prefer_quality_optimized is a legacy alias of "
             "quality_optimized. Default: quality_optimized"
@@ -197,7 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="custom_instructions",
         metavar="TEXT",
         help=(
-            "DeepL custom instruction, repeatable (only for deepl-api). At most 10 "
+            "DeepL custom instruction, repeatable. At most 10 "
             "instructions of 300 characters each, for example "
             "'Keep character names untranslated'"
         ),
@@ -208,10 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         metavar="LANG",
         default=None,
-        help=(
-            "Add a built-in set of custom instructions for this target language "
-            "(only for deepl-api). Available: fi"
-        ),
+        help=("Add a built-in set of custom instructions for this target language. Available: fi"),
     )
 
     parser.add_argument(
@@ -220,7 +201,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="ID",
         default=None,
         help=(
-            "DeepL glossary to apply (only for deepl-api). Ignored when the source "
+            "DeepL glossary to apply. Ignored when the source "
             "language is auto, because DeepL needs the language pair"
         ),
     )
@@ -231,7 +212,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["v1", "v2"],
         default=None,
         help=(
-            "DeepL tag handling algorithm version (only for deepl-api). v2 is "
+            "DeepL tag handling algorithm version. v2 is "
             "DeepL's reworked XML tag algorithm; omit to use the account default"
         ),
     )
@@ -241,7 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         metavar="ID",
         default=None,
-        help="DeepL style rule ID to apply (only for deepl-api)",
+        help="DeepL style rule ID to apply",
     )
 
     parser.add_argument(
@@ -249,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         metavar="ID",
         default=None,
-        help="DeepL translation memory ID to apply (only for deepl-api)",
+        help="DeepL translation memory ID to apply",
     )
 
     parser.add_argument(
@@ -257,9 +238,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         metavar="N",
         default=None,
-        help=(
-            "Minimum similarity percentage (0-100) for --translation-memory (only for deepl-api)"
-        ),
+        help=("Minimum similarity percentage (0-100) for --translation-memory"),
     )
 
     parser.add_argument(
@@ -408,22 +387,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 BUILTIN_TRANSLATORS: dict[str, type[Translator]] = {
-    "deepl-scrap": DeeplTranslator,
     "deepl-api": DeeplApi,
-    "translatepy": TranslatePy,
-    "pydeeplx": PyDeepLX,
 }
 
 
 def configure_logging(level: int | None) -> None:
     logging.basicConfig(level=level or logging.WARNING, format="%(message)s")
-
-
-def configure_headless(show_browser: bool) -> None:
-    if show_browser:
-        os.environ.pop("MOZ_HEADLESS", None)
-        return
-    os.environ["MOZ_HEADLESS"] = "1"
 
 
 def load_subtitle(filepath: str, **srt_options):
@@ -595,7 +564,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("SRTranslator CLI supports Linux and macOS only.")
 
     configure_logging(args.loglevel)
-    configure_headless(args.show_browser)
 
     if args.proofread_only:
         # Before the translator is constructed: this path never translates, and
@@ -608,14 +576,11 @@ def main(argv: list[str] | None = None) -> int:
     translator_args = {}
     if args.auth:
         translator_args["api_key"] = args.auth
-    elif args.translator == "deepl-api":
+    else:
         api_key = os.environ.get("DEEPL_API_KEY", "").strip()
         if not api_key:
             parser.error("deepl-api needs --auth or the DEEPL_API_KEY environment variable")
         translator_args["api_key"] = api_key
-
-    if args.translator == "pydeeplx" and args.proxies:
-        translator_args["proxies"] = args.proxies
 
     instructions = list(args.custom_instructions or [])
     if args.instruction_preset:
@@ -624,41 +589,27 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as error:
             parser.error(str(error))
 
-    if args.translator == "deepl-api":
-        if args.context:
-            translator_args["context"] = args.context
-        translator_args["model_type"] = args.model_type
-        if instructions:
-            if len(instructions) > 10:
-                parser.error("At most 10 custom instructions, including the preset")
-            translator_args["custom_instructions"] = instructions
-        if args.glossary_id:
-            translator_args["glossary_id"] = args.glossary_id
-        if args.tag_handling_version:
-            translator_args["tag_handling_version"] = args.tag_handling_version
-        if args.style_rule:
-            translator_args["style_rule"] = args.style_rule
-        if args.translation_memory:
-            translator_args["translation_memory"] = args.translation_memory
-        if args.translation_memory_threshold is not None:
-            if not args.translation_memory:
-                parser.error("--translation-memory-threshold requires --translation-memory")
-            if not (0 <= args.translation_memory_threshold <= 100):
-                parser.error("--translation-memory-threshold must be between 0 and 100")
-            translator_args["translation_memory_threshold"] = args.translation_memory_threshold
-    elif (
-        instructions
-        or args.glossary_id
-        or args.tag_handling_version
-        or args.style_rule is not None
-        or args.translation_memory is not None
-        or args.translation_memory_threshold is not None
-    ):
-        parser.error(
-            "--instruction, --instruction-preset, --glossary-id, --tag-handling-version, "
-            "--style-rule, --translation-memory and --translation-memory-threshold need "
-            "the deepl-api translator"
-        )
+    if args.context:
+        translator_args["context"] = args.context
+    translator_args["model_type"] = args.model_type
+    if instructions:
+        if len(instructions) > 10:
+            parser.error("At most 10 custom instructions, including the preset")
+        translator_args["custom_instructions"] = instructions
+    if args.glossary_id:
+        translator_args["glossary_id"] = args.glossary_id
+    if args.tag_handling_version:
+        translator_args["tag_handling_version"] = args.tag_handling_version
+    if args.style_rule:
+        translator_args["style_rule"] = args.style_rule
+    if args.translation_memory:
+        translator_args["translation_memory"] = args.translation_memory
+    if args.translation_memory_threshold is not None:
+        if not args.translation_memory:
+            parser.error("--translation-memory-threshold requires --translation-memory")
+        if not (0 <= args.translation_memory_threshold <= 100):
+            parser.error("--translation-memory-threshold must be between 0 and 100")
+        translator_args["translation_memory_threshold"] = args.translation_memory_threshold
 
     try:
         translator = BUILTIN_TRANSLATORS[args.translator](**translator_args)
@@ -668,8 +619,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sub = load_subtitle(
             args.filepath,
-            # Only DeepL's XML tag handling carries <i> through a translation.
-            keep_italics=args.translator == "deepl-api",
+            # DeepL's XML tag handling carries <i> through a translation.
+            keep_italics=True,
             filter_sdh=args.filter_sdh,
             merge_fragments=args.merge_fragments,
         )

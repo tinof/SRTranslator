@@ -33,9 +33,6 @@ from srtranslator import SrtFile
 from srtranslator import AssFile
 
 from srtranslator.translators.deepl_api import DeeplApi
-from srtranslator.translators.deepl_scrap import DeeplTranslator
-from srtranslator.translators.translatepy import TranslatePy
-from srtranslator.translators.pydeeplx import PyDeepLX
 ```
 
 Initialize translator:
@@ -48,12 +45,10 @@ translator = DeeplApi(
     preserve_formatting=True,        # Keeps punctuation and casing
     tag_handling="xml",              # Protects markup from corruption
 )
-
-# Or use other translators
-# translator = DeeplTranslator()  # Web scraping (no API key needed)
-# translator = TranslatePy()      # Multiple backends
-# translator = PyDeepLX()         # DeepLX wrapper
 ```
+
+`DeeplApi` is the only built-in translator. To plug in another service, subclass
+`Translator` (`docs/create_translator.md`).
 
 Load, translate and save:
 
@@ -95,20 +90,23 @@ translator.quit()
 
 Supported platforms: Linux and macOS.
 
+The translator is the official DeepL API (`-t deepl-api`, the only choice and the default). It
+needs a key from `--auth` or the `DEEPL_API_KEY` environment variable.
+
 ```bash
 # Basic translation
+export DEEPL_API_KEY=...
 srtranslator ./filepath/to/srt -i en -o fi
 
 # With CPS-based wrapping and validation (recommended for Finnish)
 srtranslator ./file.srt -i en -o fi --use-cps --target-cps 17 --validate
 
-# With quality-optimized DeepL model
-srtranslator ./file.srt -i en -o fi -t deepl-api --auth YOUR_KEY --model-type quality_optimized
+# With the faster classic DeepL model
+srtranslator ./file.srt -i en -o fi --model-type latency_optimized
 
-# The full Finnish pipeline. deepl-api reads DEEPL_API_KEY when --auth is omitted,
-# which keeps the key out of the process list
-export DEEPL_API_KEY=...
-srtranslator ./file.srt -i en -o fi -t deepl-api --filter-sdh --merge-fragments \
+# The full Finnish pipeline. DEEPL_API_KEY keeps the key out of the process list,
+# which --auth would not
+srtranslator ./file.srt -i en -o fi --filter-sdh --merge-fragments \
     --instruction-preset fi --wrap-limit 42 --output ./file.fi.srt
 
 # Disable external post-processor
@@ -134,11 +132,10 @@ without it the step is skipped with a warning.
 ### Full options
 
 ```
-usage: srtranslator [-h] [-i SRC_LANG] [-o DEST_LANG] [-v] [-vv] [-s] [-w WRAP_LIMIT] [--use-cps]
+usage: srtranslator [-h] [-i SRC_LANG] [-o DEST_LANG] [-v] [-vv] [-w WRAP_LIMIT] [--use-cps]
                     [--target-cps TARGET_CPS] [--max-lines MAX_LINES] [--validate]
-                    [--no-formality-check] [-t {deepl-scrap,translatepy,deepl-api,pydeeplx}]
-                    [--auth AUTH] [--output PATH] [--filter-sdh] [--merge-fragments] [--proxies]
-                    [--context CONTEXT]
+                    [--no-formality-check] [-t {deepl-api}] [--auth AUTH] [--output PATH]
+                    [--filter-sdh] [--merge-fragments] [--context CONTEXT]
                     [--model-type {quality_optimized,latency_optimized,prefer_quality_optimized}]
                     [--instruction TEXT] [--instruction-preset LANG] [--glossary-id ID]
                     [--tag-handling-version {v1,v2}] [--style-rule ID] [--translation-memory ID]
@@ -164,7 +161,6 @@ options:
                         Destination language. Default: es (Spanish)
   -v, --verbose         Increase output verbosity
   -vv, --debug          Increase output verbosity for debugging
-  -s, --show-browser    Show browser window (Selenium-based translators)
   -w, --wrap-limit WRAP_LIMIT
                         Number of characters -including spaces- to wrap a line of text. Default:
                         50
@@ -176,38 +172,35 @@ options:
                         Maximum number of lines per subtitle. Default: 2
   --validate            Run quality validation after translation (CPS, formality checks)
   --no-formality-check  Disable formality consistency checking (Finnish sinä/te)
-  -t, --translator {deepl-scrap,translatepy,deepl-api,pydeeplx}
-                        Built-in translator to use
-  --auth AUTH           API key if needed by the translator. deepl-api reads $DEEPL_API_KEY when
-                        this is omitted, which keeps the key out of the process list
+  -t, --translator {deepl-api}
+                        Built-in translator to use. Default: deepl-api
+  --auth AUTH           DeepL API key. $DEEPL_API_KEY is read when this is omitted, which keeps
+                        the key out of the process list
   --output PATH         Where to write the translation. Default: <input>_<dest-lang>.<ext>
   --filter-sdh          Remove hearing-impaired annotations (sound effects, music, speaker labels)
                         before translating. .srt only
   --merge-fragments     Join a sentence split across two short cues before translating. .srt only
-  --proxies             Use proxy by default for pydeeplx
-  --context CONTEXT     Context for DeepL translation (only for deepl-api)
+  --context CONTEXT     Context for DeepL translation
   --model-type {quality_optimized,latency_optimized,prefer_quality_optimized}
-                        DeepL model type (only for deepl-api). quality_optimized is the next-
-                        generation model and the default. latency_optimized is the faster classic
-                        model. prefer_quality_optimized is a legacy alias of quality_optimized.
-                        Default: quality_optimized
-  --instruction TEXT    DeepL custom instruction, repeatable (only for deepl-api). At most 10
-                        instructions of 300 characters each, for example 'Keep character names
-                        untranslated'
+                        DeepL model type. quality_optimized is the next-generation model and the
+                        default. latency_optimized is the faster classic model.
+                        prefer_quality_optimized is a legacy alias of quality_optimized. Default:
+                        quality_optimized
+  --instruction TEXT    DeepL custom instruction, repeatable. At most 10 instructions of 300
+                        characters each, for example 'Keep character names untranslated'
   --instruction-preset LANG
-                        Add a built-in set of custom instructions for this target language (only
-                        for deepl-api). Available: fi
-  --glossary-id ID      DeepL glossary to apply (only for deepl-api). Ignored when the source
-                        language is auto, because DeepL needs the language pair
+                        Add a built-in set of custom instructions for this target language.
+                        Available: fi
+  --glossary-id ID      DeepL glossary to apply. Ignored when the source language is auto, because
+                        DeepL needs the language pair
   --tag-handling-version {v1,v2}
-                        DeepL tag handling algorithm version (only for deepl-api). v2 is DeepL's
-                        reworked XML tag algorithm; omit to use the account default
-  --style-rule ID       DeepL style rule ID to apply (only for deepl-api)
+                        DeepL tag handling algorithm version. v2 is DeepL's reworked XML tag
+                        algorithm; omit to use the account default
+  --style-rule ID       DeepL style rule ID to apply
   --translation-memory ID
-                        DeepL translation memory ID to apply (only for deepl-api)
+                        DeepL translation memory ID to apply
   --translation-memory-threshold N
-                        Minimum similarity percentage (0-100) for --translation-memory (only for
-                        deepl-api)
+                        Minimum similarity percentage (0-100) for --translation-memory
   --no-external-fixer   Disable running fix-finnish-subs after translation
 
 AI proof-reading:
@@ -326,9 +319,8 @@ scenes, context limited to the scene) and none of the input steps, italics handl
   17 characters per second or less. The merged cue is not split again after translation.
 
 ### Italics
-- With `deepl-api`, `<i>` tags are kept and travel through DeepL's XML tag handling. Other
-  tags (`<font>`, `<b>`, ASS overrides such as `{\an8}`) are removed, but their text stays.
-  With any other translator all tags are removed.
+- `<i>` tags are kept and travel through DeepL's XML tag handling. Other tags (`<font>`,
+  `<b>`, ASS overrides such as `{\an8}`) are removed, but their text stays.
 - Italic lines that follow each other are joined into one span first. Two spans in one cue
   made DeepL move the tags around the Finnish word order and drop the words between them.
 

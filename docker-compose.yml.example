@@ -7,8 +7,7 @@ services:
     volumes:
       - /somemydir:/input
       - ./output:/output
-      - /tmp/.X11-unix:/tmp/.X11-unix
     environment:
-      - DISPLAY=${DISPLAY}
+      - DEEPL_API_KEY=${DEEPL_API_KEY}
       - PYTHONUNBUFFERED=1
-    command: python -m srtranslator /input/somemyfileoutput.srt -i ru -o en-US -t deepl-scrap --wrap-limit 60 --show-browser
+    command: python -m srtranslator /input/somemyfileoutput.srt -i ru -o en-US --wrap-limit 60
