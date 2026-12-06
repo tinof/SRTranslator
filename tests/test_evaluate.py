@@ -724,3 +724,11 @@ def test_chrf_skips_orders_missing_from_either_text() -> None:
     assert evaluate.compute_chrf(_cues("a"), _cues("ab")) == 55.56
     # "Hei" vs "Heimo": orders 1-3 count; sacrebleu gives 53.35.
     assert evaluate.compute_chrf(_cues("Hei"), _cues("Heimo")) == 53.35
+
+
+def test_formality_finds_accusative_and_other_case_forms() -> None:
+    informal, formal = evaluate.find_formality(
+        _cues("Näin sinut.", "Näin teidät.", "Onko sinulla aikaa?", "Teillä on vieraita.")
+    )
+    assert informal == [1, 3]
+    assert formal == [2, 4]

@@ -24,28 +24,49 @@ CHRF_CHAR_ORDER = 6
 CHRF_BETA = 2.0
 TSV_HEADER = ("index", "start", "end", "source", "candidate", "reference")
 
-FI_INFORMAL_PATTERNS: tuple[str, ...] = (
-    r"\bsä\b",
-    r"\bsun\b",
-    r"\bsut\b",
-    r"\bsulla\b",
-    r"\bsulle\b",
-    r"\bsusta\b",
-    r"\bsinä\b",
-    r"\bsinun\b",
-    r"\bsinua\b",
-    r"\bsinulle\b",
-    r"\bsinulta\b",
-    r"\bsinusta\b",
+# Every case form of "sinä" and "te", plus the common spoken forms of "sinä".
+FI_INFORMAL_PATTERNS: tuple[str, ...] = tuple(
+    rf"\b{form}\b"
+    for form in (
+        "sinä",
+        "sinun",
+        "sinut",
+        "sinua",
+        "sinussa",
+        "sinusta",
+        "sinuun",
+        "sinulla",
+        "sinulta",
+        "sinulle",
+        "sinuna",
+        "sä",
+        "sun",
+        "sut",
+        "sua",
+        "sussa",
+        "susta",
+        "suhun",
+        "sulla",
+        "sulta",
+        "sulle",
+    )
 )
 
-FI_FORMAL_PATTERNS: tuple[str, ...] = (
-    r"\bte\b",
-    r"\bteidän\b",
-    r"\bteitä\b",
-    r"\bteille\b",
-    r"\bteiltä\b",
-    r"\bteistä\b",
+FI_FORMAL_PATTERNS: tuple[str, ...] = tuple(
+    rf"\b{form}\b"
+    for form in (
+        "te",
+        "teidän",
+        "teidät",
+        "teitä",
+        "teissä",
+        "teistä",
+        "teihin",
+        "teillä",
+        "teiltä",
+        "teille",
+        "teinä",
+    )
 )
 
 _INFORMAL_RE = re.compile("|".join(FI_INFORMAL_PATTERNS), re.IGNORECASE)
