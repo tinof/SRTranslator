@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 import textwrap
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -708,3 +709,18 @@ def test_cli_exit_status_on_missing_bad_or_unwritable_files(
     with pytest.raises(SystemExit) as exc_info:
         evaluate.main([str(existing)])
     assert exc_info.value.code == 2
+
+
+def _cues(*texts: str) -> list[evaluate.Subtitle]:
+    return [
+        evaluate.Subtitle(i, timedelta(seconds=i), timedelta(seconds=i + 1), text)
+        for i, text in enumerate(texts, start=1)
+    ]
+
+
+def test_chrf_skips_orders_missing_from_either_text() -> None:
+    # sacrebleu counts an order only when both texts have n-grams of it.
+    # "a" vs "ab": only order 1 counts, P=1, R=1/2 -> 5 * 0.5 / 4.5 = 55.56.
+    assert evaluate.compute_chrf(_cues("a"), _cues("ab")) == 55.56
+    # "Hei" vs "Heimo": orders 1-3 count; sacrebleu gives 53.35.
+    assert evaluate.compute_chrf(_cues("Hei"), _cues("Heimo")) == 53.35

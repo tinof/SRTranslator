@@ -174,13 +174,13 @@ def compute_chrf(
         ref_counts = _char_ngrams(ref, order)
         n_hyp = sum(hyp_counts.values())
         n_ref = sum(ref_counts.values())
-        if n_hyp == 0 and n_ref == 0:
+        if n_hyp == 0 or n_ref == 0:
             continue
         matches = sum(
             min(count, ref_counts[gram]) for gram, count in hyp_counts.items() if gram in ref_counts
         )
-        prec_sum += matches / n_hyp if n_hyp > 0 else 0.0
-        rec_sum += matches / n_ref if n_ref > 0 else 0.0
+        prec_sum += matches / n_hyp
+        rec_sum += matches / n_ref
         active_orders += 1
 
     if active_orders == 0:
