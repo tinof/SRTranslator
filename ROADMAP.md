@@ -71,6 +71,7 @@ same item stay startable. `/ship:roadmap-next` reads this list; remove an entry 
   each job's `.proofread.json`.
 - **E4.3: one live DeepL run on the 2.0.0 lock.** About 1,000 billed characters.
 - **E4.4: raise `deepl` in the add-on image.** After E4.3.
+- **E4.8: raise `google-genai` to 3.x in the add-on image.** After E4.6.
 
 ## Priorities
 
@@ -367,6 +368,9 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - **Checked 2026-12-06 @9b187cf:** `uv tree --outdated --depth 1` lists `chardet` 5.2.0 (pinned),
   `google-genai` 2.24.0 (latest 2.33.0), `pydantic` 2.13.5 (2.14.4), `basedpyright` 1.37.2
   (1.40.2), `pytest` 9.0.2 (9.2.0) and `ruff` 0.14.14 (0.17.6); `deepl` 2.0.0 is current.
+- **Decided 2026-12-06 (agent, recommended; owner may override):** E4.6 adds offline
+  `google-genai` contract tests (`tests/test_gemini_contract.py`) for the move to 3.x, as E4.2
+  did for `deepl`; not taken: relying on the fake-client tests alone.
 - The add-on image runs `deepl` 1.33.0, `google-genai` 2.34.0 and `pydantic` 2.14.2 (`docker exec
   stremio-addon`, 2026-12-05); this lock holds 2.0.0 (since E4.2), 2.24.0 and 2.13.5. The add-on
   installs with `--no-deps`, so this lock decides only what CI and local runs use: CI tests older
@@ -394,6 +398,10 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   `tests/`. Behind on 2026-12-05: `google-genai`, `pydantic`, `ruff` (0.14.14), `basedpyright`
   (1.37.2) and `pytest` (9.0.2). Gate: `make check && make test`, and `uv tree --outdated --depth 1`
   lists only `chardet`. Needs: E2.3.
+- [E4.8][owner] In the add-on, raise `google-genai` to 3.x: since E4.6 the lock here installs
+  3.7.0 on Python 3.11+ (2.33.0 on 3.10), while the image runs 2.34.0. Gate: `docker exec
+  stremio-addon python -c "import google.genai as g; print(g.__version__)"` prints 3.x, and one
+  proof-read job writes its report. Needs: E4.6.
 
 ## Explicit non-goals
 
