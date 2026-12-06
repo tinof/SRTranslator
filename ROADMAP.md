@@ -44,12 +44,17 @@ what it learned changes the plan, and `/ship:roadmap-next` confirms it instead o
 something changed. A **Checked** bullet (date, commit, `file:line`) on each examined item lets a later
 run re-check only what changed since that commit.
 
-### Next up
+### Next up (checked 2026-12-06 at master@4619638)
+<!-- roadmap-next: rev=7 scope=all config=d8d50327c58d probes=deepl-key:fail,gemini-creds:fail ready=cd5d95be8ae9 -->
 
-Filled in by the first `/ship:roadmap-next` run.
-
-**Reassess:** owner-decision (steering 2026-12-05): the Focus is the stack upgrade (E4, E2.3) and
-A1.1; Q3.1 and E2.2 are decided, and items E4 and Q5 are new.
+1. **E2.3 Make deepl-api the default and drop the Selenium-era translators.** Gate: `make check
+   && make test`, and the step's `rg -il` sweep prints nothing. Why: the only startable Focus step,
+   and E4.6 (the lock upgrade) needs it. Branch: `feat/e2-3-deepl-api-default`.
+2. **Q1.2 Evaluation scorer.** Gate: `make check && make test`, with fixtures for each metric.
+   Why: first startable step of priority 3 outside the Focus. Branch: `feat/q1-2-evaluation-scorer`.
+3. **Q2.1 Sentence groups behind `--sentence-groups`.** Gate: `make check && make test` with the
+   step's fake-translator tests. Why: first startable step of priority 4. Branch:
+   `feat/q2-1-sentence-groups`.
 
 ### Waiting for the owner
 
@@ -334,6 +339,11 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   translator (E2.3) and its `CLAUDE.md` lines (E2.4) are open.
 - **Decided 2026-12-05 (owner):** `deepl-api` becomes the plain CLI's default, and `deepl-scrap`,
   `translatepy` and `pydeeplx` are removed with their dependencies. (E2.2, in the log.)
+- **Checked 2026-12-06 @4619638:** besides the step's files, `-s/--show-browser`
+  (`srtranslator/__main__.py:80`, `configure_headless` `:422`) and `--proxies` (`:168`, `:617`)
+  serve only the removed translators; `tests/test_proofread_cli.py:53,125,163` and
+  `tests/test_cli_deepl.py:107,202` use `deepl-scrap`; `examples/custom_proxy.py` and
+  `examples/tor_service.py` demonstrate only the scraper.
 - [E2.3][desk] Make `deepl-api` the default translator in `srtranslator/__main__.py` (now
   `deepl-scrap`, `:125`); delete `deepl_scrap.py`, `pydeeplx.py`, `translatepy.py` and
   `selenium_utils.py` from `srtranslator/translators/` with their `-t` choices; remove `selenium`,
