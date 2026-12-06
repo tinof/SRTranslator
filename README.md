@@ -288,6 +288,32 @@ srtranslator-trans                         # every .srt here without a language 
   because it may come from a different version of the pipeline.
 - **`--debug`** prints the context sent to DeepL for each request.
 
+## Scoring a translation
+
+`python -m srtranslator.evaluate` checks a translated `.srt` against its source, offline. It
+calls no translator or AI model.
+
+```bash
+uv run python -m srtranslator.evaluate movie.en.srt movie.fi.srt
+uv run python -m srtranslator.evaluate movie.en.srt movie.fi.srt \
+    --reference movie.fi.human.srt --json score.json --tsv review.tsv
+```
+
+- **Summary**: one line per metric on stdout. Cues are paired by position with the source.
+- **Cue count**: whether the source and the translation have the same number of cues.
+- **Empty and untranslated cues**: no visible text, or text identical to the source cue
+  (when it has at least 15 letters).
+- **Layout**: lines over 42 characters, and cues faster than 17 characters per second.
+- **Broken dialogue dashes**: a speaker dash lost, left on only some lines, or with no text after it.
+- **Mixed formality**: whether the Finnish text uses both informal (sinä) and formal (te) pronouns.
+- **`--reference REF`** adds corpus chrF, a 0 to 100 character n-gram match against a
+  reference translation. Both files are scored as one text each, so their cue splits need
+  not match; the formula is sacrebleu's chrF.
+- **`--json OUT`** writes every metric with the ids of the flagged cues.
+- **`--tsv OUT`** writes a side-by-side table for blind reading: index, start, end, source,
+  translation, and the reference cues that overlap in time. It does not name the translated file.
+- **Exit status**: 0 on success, 1 when a file cannot be read or written, 2 on a usage error.
+
 ## Finnish translation features
 
 SRTranslator includes optimizations for translating to Finnish:
