@@ -44,12 +44,14 @@ what it learned changes the plan, and `/ship:roadmap-next` confirms it instead o
 something changed. A **Checked** bullet (date, commit, `file:line`) on each examined item lets a later
 run re-check only what changed since that commit.
 
-### Next up
+### Next up (checked 2026-12-06 at master@4619638)
+<!-- roadmap-next: rev=7 scope=all config=d8d50327c58d probes=deepl-key:fail,gemini-creds:fail ready=18156f0a1a7d -->
 
-Filled in by the first `/ship:roadmap-next` run.
-
-**Reassess:** owner-decision (steering 2026-12-05): the Focus is the stack upgrade (E4, E2.3) and
-A1.1; Q3.1 and E2.2 are decided, and items E4 and Q5 are new.
+1. **Q1.2 Evaluation scorer.** Gate: `make check && make test`, with fixtures for each metric.
+   Why: first startable step of priority 3 outside the Focus. Branch: `feat/q1-2-evaluation-scorer`.
+2. **Q2.1 Sentence groups behind `--sentence-groups`.** Gate: `make check && make test` with the
+   step's fake-translator tests. Why: first startable step of priority 4. Branch:
+   `feat/q2-1-sentence-groups`.
 
 ### Waiting for the owner
 
@@ -330,17 +332,14 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### E2: Input robustness and CLI defaults
 
-- **Status:** Open; UTF-16 without a byte-order mark is decoded (E2.1, in the log); the default
-  translator (E2.3) and its `CLAUDE.md` lines (E2.4) are open.
+- **Status:** Open; BOM-less UTF-16 is decoded (E2.1) and `deepl-api` is the only translator and
+  the default (E2.3), both in the log; the matching `CLAUDE.md` lines (E2.4) are open.
 - **Decided 2026-12-05 (owner):** `deepl-api` becomes the plain CLI's default, and `deepl-scrap`,
   `translatepy` and `pydeeplx` are removed with their dependencies. (E2.2, in the log.)
-- [E2.3][desk] Make `deepl-api` the default translator in `srtranslator/__main__.py` (now
-  `deepl-scrap`, `:125`); delete `deepl_scrap.py`, `pydeeplx.py`, `translatepy.py` and
-  `selenium_utils.py` from `srtranslator/translators/` with their `-t` choices; remove `selenium`,
-  `free_proxy`, `translatepy`, `PyDeepLX` and `webdriverdownloader` from `pyproject.toml` and
-  `uv.lock`; and update `README.md`, `docs/` and `examples/`. Gate: `make check && make test`, and
-  `rg -il -g '!ROADMAP_LOG.md' 'selenium|translatepy|pydeeplx|deepl.scrap|free_proxy|webdriverdownloader'
-  srtranslator pyproject.toml README.md docs examples` prints nothing (the log keeps its history).
+- **Checked 2026-12-06 @44865b3:** stale `CLAUDE.md` lines for E2.4: the overview (`:30`), the
+  structure tree (`:105-108`), the translator list (`:155-175`), the `\N` gotcha's reason
+  (`:281-282`), `keep_italics` (`:315`), the old-default gotcha (`:327`), and `translate` where the
+  abstract method is `translate_single` (`:149-150`, older).
 - [E2.4][desk] Update `CLAUDE.md` (translator list and defaults) to match E2.3. Gate: `rg -n
   'deepl-scrap' CLAUDE.md` matches only what E2.3 kept. Needs: E2.3.
 

@@ -102,14 +102,6 @@ def test_tag_handling_version_is_omitted_by_default(source_file, fixer_calls, mo
     assert "tag_handling_version" not in CapturingTranslator.built
 
 
-def test_tag_handling_version_rejected_for_other_translators(source_file, capsys):
-    with pytest.raises(SystemExit) as exc_info:
-        cli.main([str(source_file), "-t", "deepl-scrap", "--tag-handling-version", "v2"])
-
-    assert exc_info.value.code == 2
-    assert "--tag-handling-version" in capsys.readouterr().err
-
-
 def test_style_rule_and_translation_memory_are_passed_through(
     source_file, fixer_calls, monkeypatch
 ):
@@ -183,26 +175,51 @@ def test_translation_memory_threshold_out_of_range_exits_2(
     assert "--translation-memory-threshold" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    ("extra", "flag_in_error"),
-    [
-        (["--style-rule", "sr-123"], "--style-rule"),
-        (["--translation-memory", "tm-456"], "--translation-memory"),
-        (
-            ["--translation-memory", "tm-456", "--translation-memory-threshold", "80"],
-            "--translation-memory-threshold",
-        ),
-        (["--translation-memory-threshold", "0"], "--translation-memory-threshold"),
-    ],
-)
-def test_style_rule_and_tm_rejected_for_other_translators(
-    source_file, capsys, extra, flag_in_error
-):
+def test_deepl_api_is_the_default_translator(source_file, fixer_calls, monkeypatch):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    loaded = {}
+    real_load = cli.load_subtitle
+
+    def spy_load(filepath, **options):
+        loaded.update(options)
+        return real_load(filepath, **options)
+
+    monkeypatch.setattr(cli, "load_subtitle", spy_load)
+
+    code = cli.main([str(source_file), "--no-proofread", "-i", "en", "-o", "fi"])
+
+    assert code == 0
+    assert CapturingTranslator.built["api_key"] == "k"
+    assert CapturingTranslator.built["model_type"] == "quality_optimized"
+    assert loaded["keep_italics"] is True
+
+
+def test_default_translator_needs_a_key(source_file, monkeypatch, capsys):
+    monkeypatch.delenv("DEEPL_API_KEY", raising=False)
     with pytest.raises(SystemExit) as exc_info:
-        cli.main([str(source_file), "-t", "deepl-scrap", *extra])
+        cli.main([str(source_file), "--no-proofread", "-i", "en", "-o", "fi"])
 
     assert exc_info.value.code == 2
-    assert flag_in_error in capsys.readouterr().err
+    assert "DEEPL_API_KEY" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "removed",
+    [
+        ["-t", "deepl-scrap"],
+        ["-t", "translatepy"],
+        ["-t", "pydeeplx"],
+        ["-s"],
+        ["--show-browser"],
+        ["--proxies"],
+    ],
+)
+def test_removed_translators_and_flags_are_rejected(source_file, monkeypatch, removed):
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main([str(source_file), *removed])
+
+    assert exc_info.value.code == 2
 
 
 def test_output_path_and_finnish_fixer(source_file, fixer_calls, monkeypatch, tmp_path):

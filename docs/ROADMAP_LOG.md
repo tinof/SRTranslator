@@ -260,3 +260,27 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   the thresholds were not compared with subtitle-translator's. chardet settings are unchanged.
   Built by Gemini 4 Neon (T3) in `/ship:roadmap-batch` batch 4; cold Opus review LGTM.
 
+## 2026-12-06: E2.3 Make deepl-api the default and drop the Selenium-era translators (PR #22)
+
+- [E2.3][desk] Make `deepl-api` the default translator in `srtranslator/__main__.py` (now
+  `deepl-scrap`, `:125`); delete `deepl_scrap.py`, `pydeeplx.py`, `translatepy.py` and
+  `selenium_utils.py` from `srtranslator/translators/` with their `-t` choices; remove `selenium`,
+  `free_proxy`, `translatepy`, `PyDeepLX` and `webdriverdownloader` from `pyproject.toml` and
+  `uv.lock`; and update `README.md`, `docs/` and `examples/`. Gate: `make check && make test`, and
+  `rg -il -g '!ROADMAP_LOG.md' 'selenium|translatepy|pydeeplx|deepl.scrap|free_proxy|webdriverdownloader'
+  srtranslator pyproject.toml README.md docs examples` prints nothing (the log keeps its history).
+- **Decided 2026-12-06 (agent, recommended; owner may override):** E2.3 also removes the flags
+  that only served the removed translators (`-s/--show-browser`, `--proxies`, `MOZ_HEADLESS`),
+  deletes the scraper-only `examples/custom_proxy.py` and `examples/tor_service.py`, and drops the
+  browser setup from `Dockerfile` and `docker-compose.yml.example`; not kept as no-op flags.
+- Evidence: `make check && make test` (349 passed) and CI on PR #22; the step's `rg -il` sweep
+  prints nothing. New tests: `test_deepl_api_is_the_default_translator` (key, model and
+  `keep_italics`), `test_default_translator_needs_a_key`, and
+  `test_removed_translators_and_flags_are_rejected` (all three `-t` choices, `-s`,
+  `--show-browser`, `--proxies`). The lock change only removes packages; `deepl` stays 2.0.0 and
+  `chardet` 5.2.0.
+- Resolution: `-t` keeps one choice, `deepl-api`, and `main()` lost the branch that rejected DeepL
+  options for other translators. `docs/create_translator.md` now names `translate_single`, the
+  abstract method. The `Dockerfile` still copies a missing `requirements.txt` (older, not fixed).
+  Built by the main session after a Gemini 4 Neon plan check; CodeRabbit and the Neon extra pass
+  said LGTM.

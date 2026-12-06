@@ -2,10 +2,26 @@ import glob
 import os
 
 from srtranslator import SrtFile
-from srtranslator.translators.translatepy import TranslatePy
+from srtranslator.translators.base import Translator
+
+
+class ShoutingTranslator(Translator):
+    """A stand-in service: replace translate_single with a call to your API."""
+
+    max_char = 5000
+
+    def translate_single(
+        self,
+        text: str,
+        source_language: str,
+        destination_language: str,
+        context: str | None = None,
+    ) -> str:
+        return text.upper()
+
 
 folder = "srt_test/"
-translator = TranslatePy()
+translator = ShoutingTranslator()
 
 for filepath in glob.glob(os.path.join(folder, "**/*.srt"), recursive=True):
     srt = SrtFile(filepath)

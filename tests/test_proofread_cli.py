@@ -50,7 +50,9 @@ def patch_file(tmp_path):
 def test_proofread_only_never_builds_a_translator(
     monkeypatch, source_path, translated_path, patch_file, tmp_path
 ):
-    monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-scrap", ExplodingTranslator)
+    monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-api", ExplodingTranslator)
+    # No key either: this path must return before deepl-api asks for one.
+    monkeypatch.delenv("DEEPL_API_KEY", raising=False)
     original = open(translated_path, encoding="utf-8").read()
 
     code = cli.main(
@@ -122,7 +124,8 @@ def test_pipeline_runs_the_review_before_wrapping(monkeypatch, tmp_path, write_s
         ),
         encoding="utf-8",
     )
-    monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-scrap", FakeTranslator)
+    monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-api", FakeTranslator)
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
 
     code = cli.main(
         [
@@ -160,7 +163,8 @@ def test_no_proofread_skips_the_stage(monkeypatch, tmp_path, write_srt):
         Hello.
         """,
     )
-    monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-scrap", FakeTranslator)
+    monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-api", FakeTranslator)
+    monkeypatch.setenv("DEEPL_API_KEY", "k")
     monkeypatch.setattr(
         cli, "build_proofread_backend", lambda *a, **k: pytest.fail("stage must not run")
     )

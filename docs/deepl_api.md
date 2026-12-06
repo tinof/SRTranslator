@@ -2,7 +2,7 @@
 
 ## Usage
 
-Driver is optional, if not passed as argument the code will create a new firefox driver with geckodriver (and yes, it install it and put in path if needed) and setup free proxies to avoid getting banned
+`DeeplApi` calls the official DeepL API and needs an API key.
 
 ```
 from srtranslator.translators.deepl_api import DeeplApi
@@ -16,20 +16,24 @@ translator.quit() # Totally optional
 
 ### From CLI:
 
+`deepl-api` is the default and only translator, so `-t` can be left out. The key comes from
+`--auth` or the `DEEPL_API_KEY` environment variable.
+
 ```
-python -m srtranslator --t deepl-api --auth YOUR_API_KEY -i src_lang -o target_lang /path/to/srt
+python -m srtranslator --auth YOUR_API_KEY -i src_lang -o target_lang /path/to/srt
 ```
 
 or
 
 ```
-python -m srtranslator --translator deepl-api --auth YOUR_API_KEY -i src_lang -o target_lang /path/to/srt
+export DEEPL_API_KEY=YOUR_API_KEY
+python -m srtranslator --translator deepl-api -i src_lang -o target_lang /path/to/srt
 ```
 
 ## Supported languages
 
-`Refer to deepl-api docs, but should be the same ones in the scraper`
+Refer to the DeepL API documentation.
 
 ## Limitations
 
-Change the translator character limit (set in 1500 by default) if use a paid API version. You can translate more than that at once.
+One request carries at most 5000 characters (`max_char`) and 50 cues (`max_items`).
