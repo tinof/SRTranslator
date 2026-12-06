@@ -45,16 +45,16 @@ something changed. A **Checked** bullet (date, commit, `file:line`) on each exam
 run re-check only what changed since that commit.
 
 ### Next up (checked 2026-12-06 at master@9b187cf)
-<!-- roadmap-next: rev=7 scope=all config=d8d50327c58d probes=deepl-key:fail,gemini-creds:fail ready=18156f0a1a7d -->
+<!-- roadmap-next: rev=7 scope=all config=d8d50327c58d probes=deepl-key:fail,gemini-creds:fail ready=c740ad4b0fd5 -->
 
-1. **E4.6 Upgrade the lock and fix the new lint.** Gate: `make check && make test`, and
-   `uv tree --outdated --depth 1` lists only `chardet`. Why: the only startable Focus step; E2.3
-   landed in #22. Branch: `chore/e4-6-upgrade-lock`.
-2. **Q1.2 Evaluation scorer.** Gate: `make check && make test`, with fixtures for each metric.
+1. **Q1.2 Evaluation scorer.** Gate: `make check && make test`, with fixtures for each metric.
    Why: first startable step of priority 3. Branch: `feat/q1-2-evaluation-scorer`.
-3. **Q2.1 Sentence groups behind `--sentence-groups`.** Gate: `make check && make test` with the
+2. **Q2.1 Sentence groups behind `--sentence-groups`.** Gate: `make check && make test` with the
    step's fake-translator tests. Why: first startable step of priority 4. Branch:
    `feat/q2-1-sentence-groups`.
+
+**Reassess:** new-defect (E4.6, PR #23): E4.8 added; the add-on image runs `google-genai` 2.34.0
+while the lock now installs 3.7.0.
 
 ### Waiting for the owner
 
@@ -362,15 +362,12 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### E4: Current DeepL library and dependencies
 
-- **Status:** Partial; empty texts are skipped (E4.1), the v3 source languages are accepted (E4.5)
-  and the lock holds `deepl` 2.0.0 (E4.2), all in the log; the live run, the add-on image and the
-  rest of the lock are open.
+- **Status:** Partial; empty texts are skipped (E4.1), v3 source languages are accepted (E4.5),
+  and the lock holds `deepl` 2.0.0 (E4.2) and current releases of the rest (E4.6), all in the log;
+  the live run and the add-on image's `deepl` and `google-genai` are open.
 - **Checked 2026-12-06 @9b187cf:** `uv tree --outdated --depth 1` lists `chardet` 5.2.0 (pinned),
   `google-genai` 2.24.0 (latest 2.33.0), `pydantic` 2.13.5 (2.14.4), `basedpyright` 1.37.2
   (1.40.2), `pytest` 9.0.2 (9.2.0) and `ruff` 0.14.14 (0.17.6); `deepl` 2.0.0 is current.
-- **Decided 2026-12-06 (agent, recommended; owner may override):** E4.6 adds offline
-  `google-genai` contract tests (`tests/test_gemini_contract.py`) for the move to 3.x, as E4.2
-  did for `deepl`; not taken: relying on the fake-client tests alone.
 - The add-on image runs `deepl` 1.33.0, `google-genai` 2.34.0 and `pydantic` 2.14.2 (`docker exec
   stremio-addon`, 2026-12-05); this lock holds 2.0.0 (since E4.2), 2.24.0 and 2.13.5. The add-on
   installs with `--no-deps`, so this lock decides only what CI and local runs use: CI tests older
@@ -393,11 +390,6 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   its `pyproject.toml` and `uv.lock`, rebuild the image, restart `stremio-addon` and run one DeepL
   job. Gate: `docker exec stremio-addon python -c "import deepl; print(deepl.__version__)"` prints
   `2.0.0`, and the job writes `<name>.fi.srt` and its report. Needs: E4.3.
-- [E4.6][desk] Run `uv lock --upgrade` (`uv.lock`; `chardet` stays under its `<6` pin, see
-  `CLAUDE.md`) and fix what the newer `ruff` and `basedpyright` report in `srtranslator/` and
-  `tests/`. Behind on 2026-12-05: `google-genai`, `pydantic`, `ruff` (0.14.14), `basedpyright`
-  (1.37.2) and `pytest` (9.0.2). Gate: `make check && make test`, and `uv tree --outdated --depth 1`
-  lists only `chardet`. Needs: E2.3.
 - [E4.8][owner] In the add-on, raise `google-genai` to 3.x: since E4.6 the lock here installs
   3.7.0 on Python 3.11+ (2.33.0 on 3.10), while the image runs 2.34.0. Gate: `docker exec
   stremio-addon python -c "import google.genai as g; print(g.__version__)"` prints 3.x, and one
