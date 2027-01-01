@@ -13,13 +13,13 @@ from .models import BackendUsage
 #: USD per million tokens: (input, output, cached input). Output includes the
 #: thinking tokens a reasoning model bills.
 #:
-#: The Gemini rates were verified against Google's published rates in September
-#: 2026. The Flash rates are introductory and are scheduled to double on 1 January
-#: 2027, so treat a Gemini cost printed after that date as a floor, not a quote.
+#: The Gemini rates are Google's published standard paid rates, read on 2027-01-01,
+#: the day the introductory 3.6 and 3.8 Flash rates doubled. Google answers a request
+#: for gemini-3.7-flash with gemini-3.8-flash, so it carries the same rate.
 PRICES: dict[str, tuple[float, float, float]] = {
-    "gemini-3.8-flash": (0.75, 3.75, 0.075),
-    "gemini-3.7-flash": (0.75, 3.75, 0.075),
-    "gemini-3.6-flash": (0.75, 3.75, 0.075),
+    "gemini-3.8-flash": (1.50, 7.50, 0.15),
+    "gemini-3.7-flash": (1.50, 7.50, 0.15),
+    "gemini-3.6-flash": (1.50, 7.50, 0.15),
     "gemini-3.5-flash-lite": (0.30, 2.50, 0.03),
     "gemini-3-flash": (0.50, 3.00, 0.05),
     "gemini-3-flash-lite": (0.25, 1.50, 0.025),
@@ -41,8 +41,6 @@ PRICES: dict[str, tuple[float, float, float]] = {
 LONG_PROMPT: dict[str, tuple[int, float]] = {
     "claude-haiku-5-5": (100_000, 5.0),
 }
-
-PRICES_VALID_UNTIL = "2026-12-31"
 
 #: Characters per token. Finnish packs fewer characters into a token than English
 #: does, so the two languages are counted separately.

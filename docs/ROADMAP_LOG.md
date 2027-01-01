@@ -322,3 +322,27 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   sinä/te case forms) were fixed with tests. Open P2 notes from the Claude review, for Q1.3:
   sinä/te is judged per file, not per scene, so most real files read as mixed; source cues pair
   by position, so one added or dropped cue shifts every later comparison.
+
+## 2027-01-01: E2.4 Update CLAUDE.md to match E2.3 (PR #27)
+
+- [E2.4][desk] Update `CLAUDE.md` (translator list and defaults) to match E2.3. Gate: `rg -n
+  'deepl-scrap' CLAUDE.md` matches only what E2.3 kept. Needs: E2.3.
+- **Added 2027-01-01 (owner):** the PR also sets the Gemini 3.6, 3.7 and 3.8 Flash rates in
+  `srtranslator/proofread/cost.py` to $1.50 input, $7.50 output and $0.15 cached input per million
+  tokens, as Google's price page lists them from 1 January 2027.
+- Evidence: `make check && make test` (370 passed) and CI on PR #27; `rg -n 'deepl-scrap' CLAUDE.md`
+  prints nothing.
+- Resolution: `CLAUDE.md` names `deepl-api` as the only translator, and `translate_single` as the
+  abstract method. Google routes `gemini-3.7-flash` to `gemini-3.8-flash`, so both carry one rate.
+  The unused `PRICES_VALID_UNTIL` is gone. Built by the main session; CodeRabbit and Codex said LGTM.
+  Open P2 note from Codex: no test pins the Gemini rates.
+
+### E2: Input robustness and CLI defaults (moved from the roadmap)
+
+- **Status:** Done; all steps (E2.1 to E2.4) are in this log.
+- **Decided 2026-12-05 (owner):** `deepl-api` becomes the plain CLI's default, and `deepl-scrap`,
+  `translatepy` and `pydeeplx` are removed with their dependencies. (E2.2, in the log.)
+- **Checked 2026-12-06 @44865b3:** stale `CLAUDE.md` lines for E2.4: the overview (`:30`), the
+  structure tree (`:105-108`), the translator list (`:155-175`), the `\N` gotcha's reason
+  (`:281-282`), `keep_italics` (`:315`), the old-default gotcha (`:327`), and `translate` where the
+  abstract method is `translate_single` (`:149-150`, older).

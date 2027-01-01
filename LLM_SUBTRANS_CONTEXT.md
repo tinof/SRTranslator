@@ -305,7 +305,7 @@ chapter in `CONFIGURATION.md` and `README.md`.
 - Only `text` array counts toward billing
 - Rich context improves quality without cost
 
-The optional proof-reading pass is a separate, paid Gemini call: about $0.03 to $0.06 per
+The optional proof-reading pass is a separate, paid Gemini call: about $0.06 to $0.12 per
 episode. See `CONFIGURATION.md` for the cost controls.
 
 ---

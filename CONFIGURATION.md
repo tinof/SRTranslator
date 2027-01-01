@@ -39,8 +39,8 @@ to the viewer. Scenes decide where requests begin and end. They do not limit the
 3. Consecutive scenes and parts are packed into one request while the result still fits.
 
 A request fits when its text, plus one character per cue, is under `max_char` and it has no
-more than `max_items` cues. `base.Translator` sets `max_items = None`, so the other
-translators are limited by characters only.
+more than `max_items` cues. `base.Translator` sets `max_items = None`, so a custom
+translator that leaves it unset is limited by characters only.
 
 ### Context
 
@@ -398,12 +398,12 @@ See the README.
 - A retried cue is billed again, but only that cue
 
 ### Proof-reading is not free
-- Roughly $0.03 to $0.06 per 45-minute episode on `gemini-3.8-flash`
+- Roughly $0.06 to $0.12 per 45-minute episode on `gemini-3.8-flash`
 - Input is the whole programme in both languages, about 20,000 to 25,000 tokens
 - Output is small: only the cues that need correcting, plus thinking tokens
 - `--proofread-max-cost` (default $0.50) stops a run before it starts, not after
 - Every report records the measured usage and cost, so the estimate can be checked
-- Rates verified September 2026 and scheduled to double on 1 January 2027
+- Gemini rates read on 1 January 2027, the day the 3.6 and 3.8 Flash rates doubled
 - On `claude-sonnet-5-5` the guard's estimate is about $0.18 to $0.19 per episode, because it
   assumes 14,000 output tokens at $10 per million; no run has been measured yet
 - `claude-haiku-5-5` bills a prompt over 100,000 tokens at five times its rates; the estimate
