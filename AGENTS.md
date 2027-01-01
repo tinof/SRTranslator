@@ -106,7 +106,9 @@ Two console scripts (`[project.scripts]` in `pyproject.toml`):
 
 The add-on (`/home/ubuntu/stremio-subtitles-add-on`) bind-mounts `/home/ubuntu/SRTranslator`
 (a symlink to this checkout) read-only at `/opt/SRTranslator` and installs it editable, so every `srtranslator-trans` job runs this working tree, branch included,
-with no restart. Switch back to `master` after branch work. The add-on's default engine is
+with no restart. Moving the package directory (as the change to `src/` did) is the exception: the
+editable install holds the old path until `stremio-addon` restarts. Switch back to `master` after
+branch work. The add-on's default engine is
 llm-subtrans (Gemini); this repo runs only when DeepL is picked in the dashboard, and it
 inherits the add-on's env (its `GEMINI_THINKING_LEVEL=low` reaches the proof-read unless
 `SRTRANSLATOR_PROOFREAD_THINKING` is set). Its DeepL

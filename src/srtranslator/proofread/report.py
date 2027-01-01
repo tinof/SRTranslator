@@ -39,8 +39,6 @@ class ProofreadReport:
     def to_dict(self) -> dict[str, Any]:
         return {
             "version": REPORT_VERSION,
-            # timezone.utc, not datetime.UTC: the package still supports 3.10,
-            # where the shorter alias does not exist.
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "status": self.status,
             "input": self.input_path,

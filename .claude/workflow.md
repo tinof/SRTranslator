@@ -106,7 +106,7 @@ none
 
 ## Reminders
 
-- The add-on bind-mounts this checkout (`/home/ubuntu/SRTranslator` is a symlink to it) and installs it editable, so every `srtranslator-trans` job runs whatever branch is checked out here, at once and without a restart. Switch back to `master` after branch work, and do not leave a half-built branch checked out (E3.1 removes this coupling).
+- The add-on bind-mounts this checkout (`/home/ubuntu/SRTranslator` is a symlink to it) and installs it editable, so every `srtranslator-trans` job runs whatever branch is checked out here, at once and without a restart (only moving the package directory needs one). Switch back to `master` after branch work, and do not leave a half-built branch checked out (E3.1 removes this coupling).
 - Keep the `srtranslator-trans` interface stable: `-s`, `-l`, the exit status, `<name>.<lang>.srt` and the `*.proofread.json` report.
 
 ## Notes

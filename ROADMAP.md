@@ -320,7 +320,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
 - [E1.3][desk][batch] Split `run_proofread` in `src/srtranslator/proofread/engine.py` (72 statements) by phase
   and drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
-- [E1.5][desk] Trim AGENTS.md (24507 bytes, budget 8000): move detail to its topic doc or the log.
+- [E1.5][desk] Trim AGENTS.md (24656 bytes, budget 8000): move detail to its topic doc or the log.
   Gate: `wc -c AGENTS.md` at most 8000, and every moved section leaves a pointer to its topic doc
   under `docs/`.
 
