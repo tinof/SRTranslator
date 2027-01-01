@@ -49,7 +49,7 @@ make test-one PATTERN=italics
 # Build the wheel and source distribution:
 make build
 
-# Delete all the build artifacts:
+# Delete the build artifacts, tool caches and the .venv virtual environment:
 make clean
 
 # Upgrade dependencies to compatible versions:

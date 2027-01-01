@@ -1,6 +1,6 @@
 # LLM-Subtrans Style Context Implementation
 
-> **Historical.** This describes the context design as first planned. The code differs: context lines are not numbered, and the lines being translated are repeated inside the context. See `srtranslator/srt_file.py` for the current behaviour.
+> **Historical.** This describes the context design as first planned. The code differs: context lines are not numbered, and the lines being translated are repeated inside the context. See `src/srtranslator/srt_file.py` for the current behaviour.
 
 ## Summary of Changes
 
