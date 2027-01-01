@@ -27,7 +27,7 @@ Run Python through `uv run` (`uv run pytest`, `uv run python -m srtranslator ...
 
 ## Project Overview
 
-SRTranslator is a Python library for translating subtitle files (.srt and .ass formats) using various translation services. It provides a CLI tool and a Python API.
+SRTranslator is a Python library for translating subtitle files (.srt and .ass formats) with the DeepL API. It provides a CLI tool and a Python API.
 
 Two console scripts (`[project.scripts]` in `pyproject.toml`):
 
@@ -102,11 +102,7 @@ SRTranslator/
 │   │   └── backends/       # base protocol, gemini (google-genai), claude (anthropic), fake (tests)
 │   └── translators/        # Translator implementations
 │       ├── base.py         # Abstract base class
-│       ├── deepl_api.py    # Official DeepL API
-│       ├── deepl_scrap.py  # DeepL web scraping
-│       ├── pydeeplx.py     # DeepLX wrapper
-│       ├── translatepy.py  # translatepy library
-│       └── selenium_utils.py
+│       └── deepl_api.py    # Official DeepL API
 ├── tests/                  # Test suite
 ├── examples/               # Usage examples
 ├── docs/                   # Documentation
@@ -141,20 +137,20 @@ Flags and examples for both console scripts, `--proofread-only` included: `READM
 - `AssFile`: Handles .ass format using `pyass` library
 
 **Translator Architecture** (`translators/`):
-All translators inherit from `base.Translator`:
+All translators inherit from `base.Translator`, whose `translate` sends a list to
+`translate_batch` and a string to `translate_single`:
 ```python
 class Translator(ABC):
     max_char: int  # Maximum characters per request
     max_items: int | None = None  # Maximum cues per request, None for no limit
 
     @abstractmethod
-    def translate(text: str, source_language: str, destination_language: str) -> str
+    def translate_single(text, source_language, destination_language, context=None) -> str
 
     def quit(self)  # Cleanup resources
 ```
 
-Built-in translators:
-- `deepl_scrap.DeeplTranslator`: Web scraping via Selenium (default)
+Built-in translator, the only one and the default:
 - `deepl_api.DeeplApi`: Official DeepL API via `deepl.DeepLClient` (requires key)
   - Defaults to the next-gen model (`model_type="quality_optimized"`), which has covered
     every language pair since December 2025. `--model-type` overrides it
@@ -172,9 +168,6 @@ Built-in translators:
     `xml_escape_text` escapes bare `&` and `<` before sending and `xml_unescape_text` undoes
     the entities after. One stray `&` fails the whole request otherwise
   - `--auth` may be omitted: `__main__` then reads `DEEPL_API_KEY`
-- `translatepy.TranslatePy`: Uses translatepy library
-- `pydeeplx.PyDeepLX`: DeepLX API wrapper with proxy support
-
 
 ## AI proof-reading (`proofread/`)
 
@@ -257,7 +250,7 @@ produces a patch that no longer matches and is rejected instead of applied.
 - **`thinking_level`, never `thinking_budget`.** The Gemini 3 models reject the budget form,
   and sending both is an error. The SDK normalises the level to its own enum, so compare
   `.value` in tests.
-- **Prices in `cost.py` were verified in September 2026 and double on 1 January 2027.** An
+- **Gemini prices in `cost.py` were read from Google's price page on 2027-01-01.** An
   unknown model yields a `None` cost, which never trips the cost guard.
 
 ## Creating Custom Translators
@@ -279,9 +272,8 @@ See `docs/create_translator.md` and `examples/custom_translator.py`.
 - **The DeepL API does not strip `\N`.** Verified live across every parameter combination,
   both models, and a bare request: a literal `\N` comes back intact. The comment claiming
   otherwise, and the placeholder machinery built on it, predate the API translator and
-  presumably describe the Selenium scraper or another backend. The placeholder is kept
-  because `deepl-scrap` is still the default translator and was not retested, but do not
-  assume the premise holds for `deepl-api`.
+  presumably describe one of the removed translators. The placeholder still runs; do not
+  take it as evidence that DeepL drops `\N`.
 - **ASS line breaks travel as a backslash placeholder.** `ass_file` swaps `\N` for
   `ASS_LINE_BREAK_PADDED` (four backslashes, space padded) and `wrap_lines` restores any run
   of two or more backslashes. Use a lambda replacement in `re.sub` for both, because a
@@ -313,10 +305,9 @@ See `docs/create_translator.md` and `examples/custom_translator.py`.
 - **`srtranslator-trans` deletes a leftover `.tmp` before a run.** A backup from a failed run
   of an older pipeline (different filtering or merging) has different cue numbering, so
   resuming from it would mispair cues.
-- **Only `deepl-api` keeps `<i>`.** `main()` sets `keep_italics` for it alone, because only
-  DeepL's XML tag handling carries tags through. `preprocess.join_italic_spans` must run
-  first: with one italic span per line, DeepL scattered the tags across the Finnish word order
-  and dropped the words between them.
+- **`<i>` survives only through DeepL's XML tag handling.** `main()` therefore always sets
+  `keep_italics`. `preprocess.join_italic_spans` must run first: with one italic span per line,
+  DeepL scattered the tags across the Finnish word order and dropped the words between them.
 - **`--filter-sdh` does not use all of subtitle-filter.** Its font rule deleted the text
   inside `<font>`, its speaker rule deleted any capitalised phrase before a colon
   ("The plan is simple:"), and its greedy sound-effect and music rules deleted the dialogue
@@ -325,8 +316,6 @@ See `docs/create_translator.md` and `examples/custom_translator.py`.
   `#<digit>` and italic tags are swapped for private-use characters while it runs.
 - **`load_subtitle` tries ASS first** and falls back to SRT, so every run prints a
   "Loading as ASS" line even for SRT. That is not an error.
-- **Plain `srtranslator` still defaults to `deepl-scrap`** (`__main__.py:125`); pass
-  `-t deepl-api`. `srtranslator-trans` already does.
 - **The `srt` library already accepts loose timecodes** (no milliseconds, `.` separators,
   single digits). Do not add a normaliser.
 - **Do not migrate to rockbenben/subtitle-translator.** Its DeepL path sends no context,

@@ -474,7 +474,7 @@ reason, and every rejected one with the check that rejected it.
 ### Cost
 
 A 45-minute episode is roughly 20,000 to 25,000 bilingual input tokens in one call. On
-`gemini-3.8-flash` at the September 2026 rates that is about $0.03 to $0.06 per episode.
+`gemini-3.8-flash` at the January 2027 rates that is about $0.06 to $0.12 per episode.
 On `claude-sonnet-5-5` ($2 input and $10 output per million tokens) the estimate the cost
 guard uses before the call is about $0.18 to $0.19 per episode; the measured cost is in each
 report. `--proofread-max-cost` (default $0.50) skips the review rather than overspend on an
