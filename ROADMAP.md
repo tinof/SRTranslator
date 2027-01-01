@@ -54,6 +54,9 @@ run re-check only what changed since that commit.
    tests for both reasons and the existing report keys. Why: first startable step of priority 5.
    Branch: `feat/a3-1-length-rejection-detail`.
 
+**Reassess:** owner-decision (steering 2027-01-01): new Focus; E4.9, E4.10 and A3.3 added; A1.2,
+E4.8 and E1.4 closed; Q4.3 waits for Q4.2.
+
 ### Waiting for the owner
 
 Steps that need a decision, material or a test only the owner can provide. Other steps of the
@@ -64,12 +67,10 @@ same item stay startable. `/ship:roadmap-next` reads this list; remove an entry 
   subtitles where they exist, under `/home/ubuntu/srtranslator-eval/`.
 - **Q1.3, Q2.2, Q2.6, Q3.3, Q4.2, Q5.2, A2.1: paid comparison runs.** Each needs a live DeepL or
   Gemini run and the owner's blind reading.
-- **A1.2: set the proof-read env in the add-on.**
-- **A3.2: three add-on DeepL runs with kept reports.** After A3.1 lands and the add-on keeps
-  each job's `.proofread.json`.
+- **A3.2: three add-on DeepL runs with kept reports.** After A3.1 lands; the add-on keeps each
+  job's report since 2026-12-06.
 - **E4.3: one live DeepL run on the 2.0.0 lock.** About 1,000 billed characters.
 - **E4.4: raise `deepl` in the add-on image.** After E4.3.
-- **E4.8: raise `google-genai` to 3.x in the add-on image.** After E4.6.
 
 ## Priorities
 
@@ -77,7 +78,7 @@ Order (2026-11-05, chosen by the owner): safety of the live add-on first, then m
 nothing has measured quality yet, then the changes most likely to move it, then engineering. On
 2026-12-05 the owner added the stack upgrade as second.
 
-**Focus (set 2026-12-05):** E4, E2.3, A1.1; bring the DeepL library and the lock up to date first and drop the Selenium-era translators before their dependencies are upgraded, plus the small fix for the add-on's proof-read thinking level.
+**Focus (set 2027-01-01):** E4.9, A3.1, E3, Q1.1; unblock the add-on's `chardet` upgrade, record why the length guards refuse corrections, and clear the two owner steps that hold up live safety and every quality comparison.
 
 1. **Live-checkout safety** (E3). The add-on runs this working tree, so branch work leaks into it.
    Outcome: Branch work in this repo can no longer change what a running add-on job does.
@@ -92,7 +93,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 4. **Sentences that span cues** (Q2). Translate a sentence split over several cues as one DeepL
    text. Outcome: A sentence split over two or three subtitles comes out as one correct Finnish
    sentence. Gate: Q2.2 shows a gain over the Q1.3 DeepL baseline.
-5. **Proof-read in the add-on** (A1, A2, A3). The right thinking level, and a guarded review of
+5. **Proof-read in the add-on** (A2, A3). The right thinking level, and a guarded review of
    llm-subtrans output. Outcome: Every subtitle the add-on makes, from DeepL or llm-subtrans, gets
    the guarded review at the thinking level you chose. Gate: an add-on report shows the chosen
    level, and `--proofread-only` accepts llm-subtrans output.
@@ -217,13 +218,15 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - [Q4.2][owner][deepl][reassess] Create a Finnish style rule (and, if useful, a translation memory)
   in the DeepL account, run the Q1.1 set with and without it, and compare. Gate: the comparison and
   the decision in the log. Needs: Q4.1, Q1.3.
+- **Decided 2027-01-01 (owner):** Q4.3 waits for Q4.2, which shows whether style rules beat the
+  preset at all.
 - [Q4.3][desk][batch] Add `--style-profile` in `srtranslator/__main__.py` and
   `srtranslator/translators/deepl_api.py`, and let `srtranslator/trans_cli.py` read it from
   `DEEPL_STYLE_PROFILE`. When it is set, send `style_profile` and leave out `custom_instructions`,
   the glossary, the style rule, the translation memory and its threshold, with one warning that
   names what was left out. Gate: `make check && make test`, with tests on the request arguments
   with and without the profile, one of them with a translation memory and a threshold configured,
-  and a `tests/test_cli_deepl.py` case for the variable. Needs: Q4.1.
+  and a `tests/test_cli_deepl.py` case for the variable. Needs: Q4.1, Q4.2.
 
 ### Q5: Programme metadata as DeepL context
 
@@ -242,17 +245,6 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   Needs: Q5.1, Q1.3.
 
 ## Add-on integration
-
-### A1: Proof-read settings in the add-on
-
-- **Status:** Open; `SRTRANSLATOR_PROOFREAD_THINKING` sets the Gemini proof-read's level ahead of
-  `GEMINI_THINKING_LEVEL` (A1.1, in the log); the add-on does not set it yet (A1.2).
-- `srtranslator-trans` inherits the add-on's environment, where `GEMINI_THINKING_LEVEL=low` is set
-  for transubs; while `SRTRANSLATOR_PROOFREAD_THINKING` is unset, `default_thinking_level()`
-  falls back to it (`srtranslator/proofread/backends/gemini.py:76-81`), so the add-on's
-  proof-read still runs at `low`.
-- [A1.2][owner] Set `SRTRANSLATOR_PROOFREAD_THINKING` in the add-on's `.env`, restart `stremio-addon`, and run one DeepL job. Gate: its
-  `.proofread.json` shows the chosen level. Needs: A1.1.
 
 ### A2: Proof-read llm-subtrans output
 
@@ -278,8 +270,12 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - In the add-on's first run that logged reasons (Dig S01E01, Claude Sonnet 5.5, 2026-12-05), 101
   corrections were applied and 27 refused: 11 `too_long`, 10 `too_fast_to_read`, 3 `no_change` and
   one each of `italic_markup`, `line_count_changed` and `negation_changed`. None was a
-  `stale_precondition`. A refused correction leaves DeepL's line, meaning error included. The
-  add-on deletes the report with the job, so the refused texts are unknown (log, 2026-12-05).
+  `stale_precondition`. A refused correction leaves DeepL's line, meaning error included. That
+  job's report is gone, so its refused texts are unknown (log, 2026-12-05).
+- The add-on keeps its reports since 2026-12-06. The four that succeeded hold 104 applied and 42
+  length rejections; 9 of the 21 `too_long` ones grew by 7 characters or fewer (log, 2027-01-01).
+- **Decided 2027-01-01 (owner):** a correction may grow by up to 8 characters whatever the
+  percentage (A3.3); the speed check still applies.
 - Two candidates in this code, untested. The reviewer gets no number: the instruction says "about
   as long" (`srtranslator/proofread/prompt.py:67`) and the transcript prints times as `MM:SS`
   (`prompt.py:117-123`). And `too_long` is relative, 25 % over the quoted line
@@ -293,36 +289,37 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - Sonnet applied 101 corrections where Gemini Flash applied 19 on the neighbouring episode. Only
   the categories and severities in a kept report can say whether that is errors found or rewording.
 - Fixes to choose from in A3.2, none scheduled: print each cue's character budget in the transcript;
-  one repair round for length rejections; an absolute floor under the relative cap; a speed check
-  that counts the free time after the cue.
-- [A3.1][desk] For each `too_long` and `too_fast_to_read` rejection, record the measured lengths,
+  one repair round for length rejections; a speed check that counts the free time after the cue.
+- [A3.1][desk][batch] For each `too_long` and `too_fast_to_read` rejection, record the measured lengths,
   the cue duration, the speed and the limit that applied, as a new key on the rejected entry of the
   report (`srtranslator/proofread/guards.py`, `apply.py`, `models.py`, `report.py`; new keys only,
   the add-on reads this file). Gate: `make check && make test`, with tests for the detail of both
   reasons and for the existing keys staying as they are.
-- [A3.2][owner][deepl][reassess] Once the add-on keeps each job's `.proofread.json`, run three DeepL
-  translations through it and hand over the reports. Gate: a table in the log per report
+- [A3.2][owner][deepl][reassess] Run three DeepL translations through the add-on and hand over the
+  reports it keeps. Gate: a table in the log per report
   (rejections by reason; for length rejections how far over the limit and whether free time
   followed the cue; applied corrections by category and severity), and the owner's choice among the
   fixes above. Needs: A3.1.
+- [A3.3][desk] In `check_length` (`srtranslator/proofread/guards.py`), refuse a correction as
+  `too_long` only when it exceeds the relative cap and also grows by more than 8 characters. The
+  speed check stays as it is. Gate: `make check && make test`, with tests that a 5-character line
+  may grow to 8, that growth of 9 characters over the cap is refused, and that a fast cue is still
+  refused as `too_fast_to_read`. Needs: A3.1.
 
 ## Engineering backlog
 
 ### E1: Code size
 
-- **Status:** Open; three functions exceed 50 statements, no function lint runs in `make check`,
+- **Status:** Open; two functions exceed 50 statements, no function lint runs in `make check`,
   and `CLAUDE.md` is over its byte budget.
 - [E1.1][desk][batch] Turn on Ruff `PLR0915` with `lint.pylint.max-statements = 50` in `pyproject.toml`,
-  and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `srtranslator/__main__.py:590`),
-  `-- E1.3` (`run_proofread`, `srtranslator/proofread/engine.py:128`) and `-- E1.4`
-  (`AssFile.translate`, `srtranslator/ass_file.py:247`). Gate: `make check` green, and a probe
+  and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `srtranslator/__main__.py:559`)
+  and `-- E1.3` (`run_proofread`, `srtranslator/proofread/engine.py:128`). Gate: `make check` green, and a probe
   function with 51 statements makes `uv run ruff check` fail.
-- [E1.2][desk][batch] Split `main` in `srtranslator/__main__.py` (80 statements) by phase and drop its
+- [E1.2][desk][batch] Split `main` in `srtranslator/__main__.py` (74 statements) by phase and drop its
   marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
 - [E1.3][desk][batch] Split `run_proofread` in `srtranslator/proofread/engine.py` (72 statements) by phase
   and drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
-- [E1.4][desk][batch] Split `AssFile.translate` in `srtranslator/ass_file.py` (52 statements) by phase and
-  drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
 - [E1.5][desk] Trim CLAUDE.md (21345 bytes, budget 8000): move detail to its topic doc or the log.
   Gate: `wc -c CLAUDE.md` at most 8000, and every moved section leaves a pointer to its topic doc
   under `docs/`.
@@ -344,14 +341,15 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 - **Status:** Partial; empty texts are skipped (E4.1), v3 source languages are accepted (E4.5),
   and the lock holds `deepl` 2.0.0 (E4.2) and current releases of the rest (E4.6), all in the log;
-  the live run and the add-on image's `deepl` and `google-genai` are open.
+  the live run, the add-on image's `deepl` and the `chardet` pin are open.
 - **Checked 2026-12-06 @9b187cf:** `uv tree --outdated --depth 1` lists `chardet` 5.2.0 (pinned),
   `google-genai` 2.24.0 (latest 2.33.0), `pydantic` 2.13.5 (2.14.4), `basedpyright` 1.37.2
   (1.40.2), `pytest` 9.0.2 (9.2.0) and `ruff` 0.14.14 (0.17.6); `deepl` 2.0.0 is current.
-- The add-on image runs `deepl` 1.33.0, `google-genai` 2.34.0 and `pydantic` 2.14.2 (`docker exec
-  stremio-addon`, 2026-12-05); this lock holds 2.0.0 (since E4.2), 2.24.0 and 2.13.5. The add-on
-  installs with `--no-deps`, so this lock decides only what CI and local runs use: CI tests older
-  `google-genai` and `pydantic` than production runs.
+- The add-on image runs `deepl` 1.33.0, `google-genai` 3.12.0, `pydantic` 2.14.2 and `chardet`
+  5.2.0 (`docker exec stremio-addon`, 2027-01-01); this lock holds 2.0.0, 3.7.0, 2.14.4 and 5.2.0.
+  The add-on installs with `--no-deps`, so this lock decides only what CI and local runs use.
+- **Decided 2027-01-01 (owner):** lift the `chardet` pin here (E4.9, E4.10). It is S1.5 in the
+  add-on's roadmap and blocks S1.3 there.
 - `deepl` 2.0.0 raises `ValueError` for a list of texts that holds `""`; 1.32.0 sends it (both run
   on 2026-12-05). `AssFile.translate` sends every event text, empty ones included
   (`srtranslator/ass_file.py:290`); since E4.1 `DeeplApi` keeps them out of the request. Every
@@ -370,10 +368,15 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   its `pyproject.toml` and `uv.lock`, rebuild the image, restart `stremio-addon` and run one DeepL
   job. Gate: `docker exec stremio-addon python -c "import deepl; print(deepl.__version__)"` prints
   `2.0.0`, and the job writes `<name>.fi.srt` and its report. Needs: E4.3.
-- [E4.8][owner] In the add-on, raise `google-genai` to 3.x: since E4.6 the lock here installs
-  3.7.0 on Python 3.11+ (2.33.0 on 3.10), while the image runs 2.34.0. Gate: `docker exec
-  stremio-addon python -c "import google.genai as g; print(g.__version__)"` prints 3.x, and one
-  proof-read job writes its report. Needs: E4.6.
+- [E4.9][desk] Re-tune `decode_subtitle_bytes` (`_MULTIBYTE_PREFIXES`, `CHARDET_MIN_CONFIDENCE` in
+  `srtranslator/preprocess.py`) for the current `chardet` (7.8.0 on 2027-01-01) and lift the
+  `chardet>=5.2,<6` pin in `pyproject.toml` and `uv.lock`. The add-on image runs this checkout on
+  5.2.0 until its own S1.3 ships, so both versions must work. Gate: `make check && make test` on the
+  current `chardet`, and the decoding tests also pass with `uv run --with 'chardet==5.2.0' pytest`.
+- [E4.10][desk] Rewrite the `chardet` pin note in `CLAUDE.md` ("Used by the Stremio subtitles
+  add-on") to match E4.9; it still calls the add-on's S1.3 deferred, which the owner revived on
+  2026-11-17. Gate: the note names the versions E4.9 tested and no `<6` pin in this repo.
+  Needs: E4.9.
 
 ## Explicit non-goals
 

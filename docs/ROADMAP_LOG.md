@@ -346,3 +346,53 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   structure tree (`:105-108`), the translator list (`:155-175`), the `\N` gotcha's reason
   (`:281-282`), `keep_italics` (`:315`), the old-default gotcha (`:327`), and `translate` where the
   abstract method is `translate_single` (`:149-150`, older).
+
+## 2027-01-01: Steering (no PR)
+
+- Kept: the agent's decisions of 2026-12-06 for E2.3 and E4.6.
+- Read on the add-on host (read-only). Translations since 2026-12-01: 10 by DeepL, 23 by
+  llm-subtrans. Kept proof-read reports, all DeepL output reviewed by `claude-sonnet-5-5` at `medium`:
+
+| Report | Cues | Applied | `too_long` | `too_fast_to_read` | Other refusals |
+|---|---|---|---|---|---|
+| 2026-12-06, S01E04 | 710 | 16 | 0 | 3 | 1 |
+| 2026-12-06, S01E05 | 729 | 11 | 2 | 3 | 3 |
+| 2026-12-07, S01E06 | 612 | 26 | 8 | 2 | 6 |
+| 2026-12-15, S01E05 (another series) | 855 | 51 | 11 | 13 | 6 |
+
+- Three more reports ended in an error before any review: an invalid API key (two on 2026-12-08) and
+  too little API credit (2026-12-17).
+- Growth of the 21 `too_long` corrections in characters: 2, 3, 4, 4, 6, 6, 6, 7, 7, 9, 9, 10, 11, 13,
+  14, 16, 18, 19, 20, 43, 54.
+
+## 2027-01-01: A1.2 Set the proof-read thinking level in the add-on (steering, no PR)
+
+- [A1.2][owner] Set `SRTRANSLATOR_PROOFREAD_THINKING` in the add-on's `.env`, restart `stremio-addon`, and run one DeepL job. Gate: its
+  `.proofread.json` shows the chosen level. Needs: A1.1.
+- **Closed 2027-01-01 (owner):** overtaken. The add-on passes `--proofread-thinking` itself, from
+  `TRANSLATE_PROOFREAD_MODEL` (default `claude-sonnet-5-5:medium`), and its kept reports show
+  `thinking_level` `medium`. The variable is not set there and is not needed.
+
+### A1: Proof-read settings in the add-on (moved from the roadmap)
+
+- **Status:** Done; both steps (A1.1, A1.2) are in this log.
+- `srtranslator-trans` inherits the add-on's environment, where `GEMINI_THINKING_LEVEL=low` is set
+  for transubs; while `SRTRANSLATOR_PROOFREAD_THINKING` is unset, `default_thinking_level()`
+  falls back to it (`srtranslator/proofread/backends/gemini.py:76-81`), so the add-on's
+  proof-read ran at `low` until the add-on passed a level itself (A1.2).
+
+## 2027-01-01: E4.8 Raise google-genai in the add-on (steering, no PR)
+
+- [E4.8][owner] In the add-on, raise `google-genai` to 3.x: since E4.6 the lock here installs
+  3.7.0 on Python 3.11+ (2.33.0 on 3.10), while the image runs 2.34.0. Gate: `docker exec
+  stremio-addon python -c "import google.genai as g; print(g.__version__)"` prints 3.x, and one
+  proof-read job writes its report. Needs: E4.6.
+- **Closed 2027-01-01 (owner):** the image runs `google-genai` 3.12.0. The second half of the gate
+  was waived: no kept report comes from a Gemini proof-read, because the add-on reviews with Claude.
+
+## 2027-01-01: E1.4 Split AssFile.translate (steering, no PR)
+
+- [E1.4][desk][batch] Split `AssFile.translate` in `srtranslator/ass_file.py` (52 statements) by phase and
+  drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
+- **Closed 2027-01-01 (owner):** overtaken. `ruff check --select PLR0915` with a limit of 50 reports
+  only `main` (74 statements) and `run_proofread` (72).
