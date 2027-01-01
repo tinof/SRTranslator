@@ -7,7 +7,7 @@
 ```
 from srtranslator.translators.deepl_api import DeeplApi
 
-translator = DeeplApi(api_key='your_api_key') # As a recomendation, put in in a .env file and load it with python-dotenv
+translator = DeeplApi(api_key='your_api_key') # As a recommendation, put in in a .env file and load it with python-dotenv
 
 translator.translate(text, source_language, destination_language)
 

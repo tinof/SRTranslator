@@ -1,6 +1,8 @@
 """Deferred proof-reading: the phase-1 state file and the phase-2 polish run."""
 
 import json
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -41,7 +43,7 @@ TRANSLATIONS = {
 }
 
 
-def patch(cue_id, before, after, category="wrong_sense"):
+def patch(cue_id: int, before: str, after: str, category: str = "wrong_sense") -> dict[str, Any]:
     return {
         "id": cue_id,
         "before": before,
@@ -68,24 +70,35 @@ class FakeDeepL:
     max_char = 5000
     max_items = 50
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         pass
 
-    def translate(self, text, source_language, destination_language, context=None):
+    def translate(
+        self,
+        text: str | list[str],
+        source_language: str,
+        destination_language: str,
+        context: str | None = None,
+    ) -> str | list[str]:
         if isinstance(text, list):
             return [TRANSLATIONS.get(line, line) for line in text]
         return TRANSLATIONS.get(text, text)
 
-    def quit(self):
+    def quit(self) -> None:
         pass
 
 
 @pytest.fixture
-def fixer_calls(monkeypatch):
+def fixer_calls(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """fix-finnish-subs stand-in that edits the file in place, as the real one does."""
     calls = []
 
-    def fake_fixer(self, filepath, command="fix-finnish-subs", args=None):
+    def fake_fixer(
+        self: SrtFile,
+        filepath: str,
+        command: str = "fix-finnish-subs",
+        args: list[str] | None = None,
+    ) -> dict[str, Any]:
         calls.append([filepath, *(args or [])])
         with open(filepath, encoding="utf-8") as handle:
             text = handle.read()
@@ -98,7 +111,7 @@ def fixer_calls(monkeypatch):
 
 
 @pytest.fixture
-def pipeline(monkeypatch, fixer_calls):
+def pipeline(monkeypatch: pytest.MonkeyPatch, fixer_calls: list[list[str]]) -> list[list[str]]:
     monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-api", FakeDeepL)
     monkeypatch.setenv("DEEPL_API_KEY", "k")
     for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_USE_VERTEX"):
@@ -106,14 +119,14 @@ def pipeline(monkeypatch, fixer_calls):
     return fixer_calls
 
 
-def source_in(directory):
+def source_in(directory: Path) -> Path:
     directory.mkdir(exist_ok=True)
     path = directory / "tt1.src.srt"
     path.write_text(SOURCE, encoding="utf-8")
     return path
 
 
-def phase_one(tmp_path):
+def phase_one(tmp_path: Path) -> tuple[Path, Path]:
     """srtranslator-trans --defer-proofread, as the add-on runs it."""
     source = source_in(tmp_path / "deferred")
     state = tmp_path / "deferred" / "state.json"
@@ -121,10 +134,12 @@ def phase_one(tmp_path):
     return state, tmp_path / "deferred" / "tt1.fi.srt"
 
 
-def use_backend(monkeypatch, backend):
+def use_backend(
+    monkeypatch: pytest.MonkeyPatch, backend: FakeBackend
+) -> list[tuple[str, str, str]]:
     seen = []
 
-    def fake_build(name, model, thinking):
+    def fake_build(name: str, model: str, thinking: str) -> FakeBackend:
         seen.append((name, model, thinking))
         return backend
 
@@ -132,7 +147,7 @@ def use_backend(monkeypatch, backend):
     return seen
 
 
-def polish_run(state, output, backend="claude"):
+def polish_run(state: Path, output: Path, backend: str = "claude") -> int:
     return trans_cli.main(
         ["--polish", str(state), "--output", str(output), "--proofread-backend", backend]
     )
@@ -141,7 +156,9 @@ def polish_run(state, output, backend="claude"):
 # --- phase 1 + phase 2 against the inline review ------------------------------
 
 
-def test_deferred_polish_writes_what_the_inline_review_writes(pipeline, monkeypatch, tmp_path):
+def test_deferred_polish_writes_what_the_inline_review_writes(
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     source = source_in(tmp_path / "inline")
     inline_out = tmp_path / "inline" / "tt1.fi.srt"
     inline_backend = FakeBackend(PATCHES)
@@ -185,7 +202,9 @@ def test_deferred_polish_writes_what_the_inline_review_writes(pipeline, monkeypa
     ]
 
 
-def test_phase_one_review_flag_is_off_and_the_untranslated_cue_is_kept(pipeline, tmp_path):
+def test_phase_one_review_flag_is_off_and_the_untranslated_cue_is_kept(
+    pipeline: list[list[str]], tmp_path: Path
+) -> None:
     state, _ = phase_one(tmp_path)
     restored = polish.load_state(str(state))
 
@@ -193,7 +212,9 @@ def test_phase_one_review_flag_is_off_and_the_untranslated_cue_is_kept(pipeline,
     assert not (tmp_path / "deferred" / "tt1.fi.srt.proofread.json").exists()
 
 
-def test_no_accepted_patch_writes_no_output_and_exits_zero(pipeline, monkeypatch, tmp_path):
+def test_no_accepted_patch_writes_no_output_and_exits_zero(
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     state, _ = phase_one(tmp_path)
     fixer_runs = len(pipeline)
     # The guards refuse this one: it does not quote the cue it claims to fix.
@@ -210,7 +231,9 @@ def test_no_accepted_patch_writes_no_output_and_exits_zero(pipeline, monkeypatch
     assert len(pipeline) == fixer_runs  # nothing to fix, so the fixer never ran
 
 
-def test_a_backend_error_exits_one_without_output(pipeline, monkeypatch, tmp_path):
+def test_a_backend_error_exits_one_without_output(
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     state, _ = phase_one(tmp_path)
     use_backend(monkeypatch, FakeBackend(error=RuntimeError("overloaded")))
     polished = tmp_path / "deferred" / "polished.fi.srt"
@@ -223,12 +246,19 @@ def test_a_backend_error_exits_one_without_output(pipeline, monkeypatch, tmp_pat
     assert "overloaded" in report["error"]
 
 
-def test_a_fixer_failure_exits_one_and_keeps_the_previous_file(pipeline, monkeypatch, tmp_path):
+def test_a_fixer_failure_exits_one_and_keeps_the_previous_file(
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     state, phase_one_out = phase_one(tmp_path)
     before = phase_one_out.read_bytes()
     use_backend(monkeypatch, FakeBackend(PATCHES))
 
-    def failing_fixer(self, filepath, command="fix-finnish-subs", args=None):
+    def failing_fixer(
+        self: SrtFile,
+        filepath: str,
+        command: str = "fix-finnish-subs",
+        args: list[str] | None = None,
+    ) -> dict[str, Any]:
         return {"success": False, "stdout": "", "stderr": "broken", "returncode": 2}
 
     monkeypatch.setattr(SrtFile, "run_external_fixer", failing_fixer)
@@ -248,7 +278,9 @@ def test_a_fixer_failure_exits_one_and_keeps_the_previous_file(pipeline, monkeyp
     assert report["usage"]["prompt_tokens"] > 0
 
 
-def test_an_output_that_cannot_be_replaced_exits_one(pipeline, monkeypatch, tmp_path):
+def test_an_output_that_cannot_be_replaced_exits_one(
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     state, _ = phase_one(tmp_path)
     use_backend(monkeypatch, FakeBackend(PATCHES))
     blocked = tmp_path / "deferred" / "polished.fi.srt"
@@ -262,8 +294,8 @@ def test_an_output_that_cannot_be_replaced_exits_one(pipeline, monkeypatch, tmp_
 
 
 def test_polish_needs_no_deepl_key_and_defaults_to_sonnet_at_medium(
-    pipeline, monkeypatch, tmp_path
-):
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     state, _ = phase_one(tmp_path)
     monkeypatch.delenv("DEEPL_API_KEY", raising=False)
     seen = use_backend(monkeypatch, FakeBackend(PATCHES))
@@ -275,7 +307,9 @@ def test_polish_needs_no_deepl_key_and_defaults_to_sonnet_at_medium(
     assert polished.exists()
 
 
-def test_the_model_and_effort_are_passed_through(pipeline, monkeypatch, tmp_path):
+def test_the_model_and_effort_are_passed_through(
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     state, _ = phase_one(tmp_path)
     seen = use_backend(monkeypatch, FakeBackend([]))
 
@@ -289,7 +323,9 @@ def test_the_model_and_effort_are_passed_through(pipeline, monkeypatch, tmp_path
     assert seen == [("claude", "claude-opus-5-5", "high")]
 
 
-def test_no_claude_key_exits_one_with_a_report(pipeline, monkeypatch, tmp_path):
+def test_no_claude_key_exits_one_with_a_report(
+    pipeline: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     state, _ = phase_one(tmp_path)
     for name in ("CLAUDE_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
@@ -304,7 +340,9 @@ def test_no_claude_key_exits_one_with_a_report(pipeline, monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("content", ["not json", '{"version": 2, "cues": []}', '{"version": 1}'])
-def test_a_bad_state_exits_one_with_a_report(content, tmp_path, monkeypatch):
+def test_a_bad_state_exits_one_with_a_report(
+    content: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     state = tmp_path / "state.json"
     state.write_text(content, encoding="utf-8")
     use_backend(monkeypatch, FakeBackend(PATCHES))
@@ -318,7 +356,7 @@ def test_a_bad_state_exits_one_with_a_report(content, tmp_path, monkeypatch):
     assert report["error"]
 
 
-def test_a_missing_state_exits_one(tmp_path, monkeypatch):
+def test_a_missing_state_exits_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     use_backend(monkeypatch, FakeBackend(PATCHES))
     assert polish_run(tmp_path / "absent.json", tmp_path / "out.srt") == 1
 
@@ -326,7 +364,7 @@ def test_a_missing_state_exits_one(tmp_path, monkeypatch):
 # --- the state file -----------------------------------------------------------
 
 
-def test_the_state_round_trips_dialogue_italics_and_attention(tmp_path):
+def test_the_state_round_trips_dialogue_italics_and_attention(tmp_path: Path) -> None:
     path = tmp_path / "m.srt"
     path.write_text(SOURCE, encoding="utf-8")
     sub = SrtFile(str(path), keep_italics=True)
@@ -351,7 +389,9 @@ def test_the_state_round_trips_dialogue_italics_and_attention(tmp_path):
     assert state.input_path == str(path)
 
 
-def test_a_state_that_cannot_be_written_does_not_fail_the_translation(pipeline, tmp_path):
+def test_a_state_that_cannot_be_written_does_not_fail_the_translation(
+    pipeline: list[list[str]], tmp_path: Path
+) -> None:
     source = source_in(tmp_path / "run")
     state = tmp_path / "missing-dir" / "state.json"
 

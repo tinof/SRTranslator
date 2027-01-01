@@ -18,12 +18,12 @@ roadmap-log:    docs/ROADMAP_LOG.md
 roadmap-memory: on
 push-roadmap:   no
 docs-prefix:    "docs(roadmap): "
-gate:           make check && make test
+gate:           make check
 gate-focused:   uv run pytest -q -k '<pattern>'
 gate-fallback:  none
 gate-skip:      'ROADMAP.md' 'README.md' 'docs/**'
 ci:             pr-checks
-logic:          'srtranslator/**' 'scripts/**'
+logic:          'src/**' 'scripts/**'
 tests:          'tests/**'
 self-check:     none
 review-surfaces: exec
@@ -39,8 +39,8 @@ none
 ## Tier 2 paths
 
 ```
-srtranslator/trans_cli.py
-srtranslator/proofread/report.py
+src/srtranslator/trans_cli.py
+src/srtranslator/proofread/report.py
 pyproject.toml
 uv.lock
 .github/workflows/**
@@ -58,14 +58,14 @@ default
 
 ## Testing rules
 
-- Tests never call DeepL or Gemini. Use a fake translator for DeepL and `srtranslator/proofread/backends/fake.py` for the proof-read. A run against the live APIs is an `owner` step with the `deepl` or `gemini` tag.
-- Guards in `srtranslator/proofread/guards.py` recompute every fact themselves; a test of a guard feeds it the model output it must reject, not a mocked verdict.
+- Tests never call DeepL or Gemini. Use a fake translator for DeepL and `src/srtranslator/proofread/backends/fake.py` for the proof-read. A run against the live APIs is an `owner` step with the `deepl` or `gemini` tag.
+- Guards in `src/srtranslator/proofread/guards.py` recompute every fact themselves; a test of a guard feeds it the model output it must reject, not a mocked verdict.
 - A change to `srtranslator-trans` output, flags or exit status needs a test in `tests/test_cli_deepl.py`, because the add-on depends on them.
 
 ## Size limits
 
 - `python`: files '*.py'; file 800; function 50 by `ruff PLR0915`; item E1.
-- `claude-md`: files 'CLAUDE.md'; file 8000 bytes; item E1.
+- `agents-md`: files 'AGENTS.md'; file 8000 bytes; item E1.
 - `roadmap`: files 'ROADMAP.md'; file 48000 bytes; item E1.
 
 ## Probes
@@ -111,8 +111,8 @@ none
 
 ## Notes
 
-Settings follow the add-on's contract (`tinof/stremio-subtitles-add-on`), where the owner chose `self-review: allowed` for speed on hobby projects. The gate is `make check && make test` (ruff, ruff format, basedpyright, pytest; about 10 s). CI runs the same on every PR to `master`, on Python 3.10 to 3.12.
+Settings follow the add-on's contract (`tinof/stremio-subtitles-add-on`), where the owner chose `self-review: allowed` for speed on hobby projects. The gate is `make check` (lockfile, codespell, ruff, ruff format, ty, pytest; about 10 s). `make check && make test` in older roadmap steps means the same gate. CI runs the same steps on every pull request, on Python 3.12 to 3.15.
 
 Release is `none`: the package is not published; the add-on installs it from this checkout. `Unattended` is `none`: the repo deploys nothing itself, and no step is a pure move.
 
-`CLAUDE.md` is the real file and `AGENTS.md` a symlink to it (since 2026-11-05), so Codex and Claude read the same text. The owner chose the 8,000-byte `AGENTS.md` budget for it on 2026-11-05; the bullet names `CLAUDE.md` because a budget on the symlink would measure the link, not the text. E1.5 trims it.
+`AGENTS.md` is the real file and `CLAUDE.md` imports it (since 2027-01-02, as in the simple-modern-uv template), so Codex and Claude read the same text. The owner chose its 8,000-byte budget on 2026-11-05. E1.5 trims it.

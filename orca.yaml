@@ -1,14 +1,13 @@
-# Orca (the editor) runs `setup` when it creates a git worktree of this repository, so that an
-# agent starts with the dependencies installed. The install runs up front, so a stale lockfile or
-# a network problem shows before an agent starts.
+# Orca (the editor) runs `setup` when it creates a git worktree of this repository,
+# so that an agent starts with the dependencies installed. Without Orca, this file does nothing.
 # Only a worktree that starts from a commit on the default branch installs by itself. Installing
 # can run code of the checked-out branch, so a pull request needs to be read first.
 scripts:
   setup: |
     if ! git merge-base --is-ancestor HEAD origin/master; then
-      echo "Nothing installed: this branch is not on master yet. Read its diff, then run: uv sync --locked --all-extras"
+      echo "Nothing installed: this branch is not on master yet. Read its diff, then run: make install"
       exit 0
     fi
-    uv sync --locked --all-extras
+    UV_CONFIG_FILE="$PWD/uv.toml" uv sync --locked --all-extras --all-groups
 # An agent started together with the worktree waits until the setup has finished.
 setupAgentStartupPolicy: wait-for-setup

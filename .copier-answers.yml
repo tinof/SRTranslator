@@ -1,0 +1,11 @@
+# Changes here will be overwritten by Copier. Do not edit manually.
+_commit: v1.1.0
+_src_path: gh:tinof/simple-modern-uv
+package_author_email: sinedie@protonmail.com
+package_author_name: EAR
+package_description: Translate .srt and .ass subtitle files from the CLI
+package_github_org: tinof
+package_license: None
+package_module: srtranslator
+package_name: srtranslator
+publish_to_pypi: false

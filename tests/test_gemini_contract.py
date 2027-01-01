@@ -1,11 +1,13 @@
 """Contract tests against the installed google-genai library (no network calls).
 
 The backend tests replace genai.Client with a fake, so these check that every call and
-field GeminiBackend uses still exists in the SDK the lock installs: 3.x on Python 3.11+,
-2.x on Python 3.10, and 2.x in the add-on image.
+field GeminiBackend uses still exists in the SDK the lock installs (3.x), and that
+the add-on image runs (3.x).
 """
 
 import inspect
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -17,7 +19,7 @@ from google.genai import caches, models, types
 from srtranslator.proofread.backends.gemini import GeminiBackend
 
 
-def keyword_names(func) -> set[str]:
+def keyword_names(func: Callable[..., Any]) -> set[str]:
     return {
         name
         for name, param in inspect.signature(func).parameters.items()
@@ -25,20 +27,20 @@ def keyword_names(func) -> set[str]:
     }
 
 
-def test_client_accepts_the_keywords_from_env_passes():
+def test_client_accepts_the_keywords_from_env_passes() -> None:
     assert {"api_key", "vertexai", "project", "location"} <= keyword_names(genai.Client.__init__)
 
 
-def test_generate_content_accepts_the_keywords_call_passes():
+def test_generate_content_accepts_the_keywords_call_passes() -> None:
     assert {"model", "contents", "config"} <= keyword_names(models.Models.generate_content)
 
 
-def test_cache_calls_accept_the_keywords_the_backend_passes():
+def test_cache_calls_accept_the_keywords_the_backend_passes() -> None:
     assert {"model", "config"} <= keyword_names(caches.Caches.create)
     assert "name" in keyword_names(caches.Caches.delete)
 
 
-def test_usage_metadata_has_the_fields_usage_reads():
+def test_usage_metadata_has_the_fields_usage_reads() -> None:
     # _usage reads these with getattr(..., 0), so a rename would report zero cost.
     fields = set(types.GenerateContentResponseUsageMetadata.model_fields)
     assert {
@@ -49,7 +51,7 @@ def test_usage_metadata_has_the_fields_usage_reads():
     } <= fields
 
 
-def test_response_has_the_fields_decode_reads():
+def test_response_has_the_fields_decode_reads() -> None:
     assert {"parsed", "candidates", "usage_metadata"} <= set(
         types.GenerateContentResponse.model_fields
     )
@@ -57,7 +59,7 @@ def test_response_has_the_fields_decode_reads():
     assert "finish_reason" in types.Candidate.model_fields
 
 
-def test_usage_reads_a_real_usage_metadata_object():
+def test_usage_reads_a_real_usage_metadata_object() -> None:
     response = types.GenerateContentResponse(
         usage_metadata=types.GenerateContentResponseUsageMetadata(
             prompt_token_count=100,
@@ -72,24 +74,24 @@ def test_usage_reads_a_real_usage_metadata_object():
 
 
 class RecordingCaches:
-    def __init__(self):
+    def __init__(self) -> None:
         self.created = None
         self.deleted = None
 
-    def create(self, *, model, config):
+    def create(self, *, model: str, config: types.CreateCachedContentConfig) -> types.CachedContent:
         self.created = (model, config)
         return types.CachedContent(name="cachedContents/abc")
 
-    def delete(self, *, name):
+    def delete(self, *, name: str) -> None:
         self.deleted = name
 
 
 class RecordingClient:
-    def __init__(self):
+    def __init__(self) -> None:
         self.caches = RecordingCaches()
 
 
-def test_cached_prefix_builds_a_real_cache_config():
+def test_cached_prefix_builds_a_real_cache_config() -> None:
     client = RecordingClient()
     backend = GeminiBackend(client, model="gemini-test")
 

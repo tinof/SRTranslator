@@ -1,3 +1,6 @@
+# EditorConfig helps maintain consistent coding styles across editors
+# https://editorconfig.org
+
 root = true
 
 [*]
@@ -8,7 +11,13 @@ charset = utf-8
 trim_trailing_whitespace = true
 insert_final_newline = true
 
-[*.{yml,yaml,json,toml}]
+[*.py]
+indent_size = 4
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.{json,toml}]
 indent_size = 2
 
 [*.md]

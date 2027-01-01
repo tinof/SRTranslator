@@ -1,6 +1,8 @@
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -24,33 +26,43 @@ class ExplodingTranslator:
 
     max_char = 1500
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         raise AssertionError("a translator must not be constructed for --proofread-only")
 
 
 class FakeTranslator:
     max_char = 1500
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         pass
 
-    def translate(self, text, source_language, destination_language, context=None):
+    def translate(
+        self,
+        text: str | list[str],
+        source_language: str,
+        destination_language: str,
+        context: str | None = None,
+    ) -> str | list[str]:
         return [f"FI:{line}" for line in text]
 
-    def quit(self):
+    def quit(self) -> None:
         pass
 
 
 @pytest.fixture
-def patch_file(tmp_path):
+def patch_file(tmp_path: Path) -> str:
     path = tmp_path / "patches.json"
     path.write_text(json.dumps({"patches": [BANK_PATCH]}), encoding="utf-8")
     return str(path)
 
 
 def test_proofread_only_never_builds_a_translator(
-    monkeypatch, source_path, translated_path, patch_file, tmp_path
-):
+    monkeypatch: pytest.MonkeyPatch,
+    source_path: str,
+    translated_path: str,
+    patch_file: str,
+    tmp_path: Path,
+) -> None:
     monkeypatch.setitem(cli.BUILTIN_TRANSLATORS, "deepl-api", ExplodingTranslator)
     # No key either: this path must return before deepl-api asks for one.
     monkeypatch.delenv("DEEPL_API_KEY", raising=False)
@@ -81,12 +93,12 @@ def test_proofread_only_never_builds_a_translator(
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["status"] == "applied"
 
 
-def test_proofread_only_needs_a_source(translated_path):
+def test_proofread_only_needs_a_source(translated_path: str) -> None:
     with pytest.raises(SystemExit):
         cli.main([translated_path, "--proofread-only", "-o", "fi"])
 
 
-def test_proofread_thinking_help_names_the_env_precedence():
+def test_proofread_thinking_help_names_the_env_precedence() -> None:
     action = next(
         a for a in cli.build_parser()._actions if "--proofread-thinking" in a.option_strings
     )
@@ -94,12 +106,17 @@ def test_proofread_thinking_help_names_the_env_precedence():
     assert "$SRTRANSLATOR_PROOFREAD_THINKING, $GEMINI_THINKING_LEVEL or medium" in action.help
 
 
-def test_source_without_proofread_only_is_an_error(translated_path, source_path):
+def test_source_without_proofread_only_is_an_error(translated_path: str, source_path: str) -> None:
     with pytest.raises(SystemExit):
         cli.main([translated_path, "--source", source_path, "-o", "fi"])
 
 
-def test_pipeline_runs_the_review_before_wrapping(monkeypatch, tmp_path, write_srt, patch_file):
+def test_pipeline_runs_the_review_before_wrapping(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    write_srt: Callable[[Path, str], str],
+    patch_file: str,
+) -> None:
     path = write_srt(
         tmp_path / "movie.srt",
         """
@@ -155,7 +172,9 @@ def test_pipeline_runs_the_review_before_wrapping(monkeypatch, tmp_path, write_s
     assert report["input"] == path
 
 
-def test_no_proofread_skips_the_stage(monkeypatch, tmp_path, write_srt):
+def test_no_proofread_skips_the_stage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, write_srt: Callable[[Path, str], str]
+) -> None:
     path = write_srt(
         tmp_path / "movie.srt",
         """
@@ -174,7 +193,7 @@ def test_no_proofread_skips_the_stage(monkeypatch, tmp_path, write_srt):
     assert not (tmp_path / "movie_fi.srt.proofread.json").exists()
 
 
-def test_auto_mode_is_off_without_credentials(monkeypatch):
+def test_auto_mode_is_off_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     parser = cli.build_parser()
     args = parser.parse_args(["x.srt", "-o", "fi"])
 
@@ -189,7 +208,7 @@ def test_auto_mode_is_off_without_credentials(monkeypatch):
     assert cli.proofread_enabled(args) is False
 
 
-def test_explicit_flags_beat_the_environment(monkeypatch):
+def test_explicit_flags_beat_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     parser = cli.build_parser()
     monkeypatch.setattr(cli.gemini_backend, "sdk_available", lambda: False)
     monkeypatch.setattr(cli.gemini_backend, "credentials_available", lambda: False)
@@ -199,8 +218,8 @@ def test_explicit_flags_beat_the_environment(monkeypatch):
 
 
 def test_mismatched_files_report_an_error_instead_of_a_traceback(
-    tmp_path, source_path, write_srt, patch_file
-):
+    tmp_path: Path, source_path: str, write_srt: Callable[[Path, str], str], patch_file: str
+) -> None:
     """ProofreadAlignmentError did not inherit ProofreadError, so this escaped
     main() as an uncaught exception instead of returning 1."""
     short = write_srt(
@@ -231,8 +250,13 @@ def test_mismatched_files_report_an_error_instead_of_a_traceback(
 
 
 def test_proofread_thinking_env_reaches_report_and_info_log(
-    monkeypatch, caplog, source_path, translated_path, patch_file, tmp_path
-):
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    source_path: str,
+    translated_path: str,
+    patch_file: str,
+    tmp_path: Path,
+) -> None:
     monkeypatch.setenv("SRTRANSLATOR_PROOFREAD_THINKING", "high")
     monkeypatch.setenv("GEMINI_THINKING_LEVEL", "low")
     report_path = tmp_path / "r.json"

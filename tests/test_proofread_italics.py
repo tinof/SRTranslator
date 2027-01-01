@@ -1,6 +1,8 @@
 """The proof-reader never sees markup, and italics survive its corrections."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -33,7 +35,7 @@ Hän sanoi <i>ei</i>.
 """
 
 
-def patch(cue_id, before, after):
+def patch(cue_id: int, before: str, after: str) -> dict[str, Any]:
     return {
         "id": cue_id,
         "before": before,
@@ -46,7 +48,7 @@ def patch(cue_id, before, after):
 
 
 @pytest.fixture
-def in_flight(tmp_path, write_srt):
+def in_flight(tmp_path: Path, write_srt: Callable[[Path, str], str]) -> SrtFile:
     """An SrtFile with italics kept, in the state translate() leaves it."""
     sub = SrtFile(write_srt(tmp_path / "en.srt", SOURCE), keep_italics=True)
     done = SrtFile(write_srt(tmp_path / "fi.srt", TRANSLATED), keep_italics=True)
@@ -55,21 +57,21 @@ def in_flight(tmp_path, write_srt):
     return sub
 
 
-def test_italics_state():
+def test_italics_state() -> None:
     assert italics_state("<i>whole</i>") == "all"
     assert italics_state("a <i>word</i>") == "partial"
     assert italics_state("<i>-Yes</i>////<i>-No</i>") == "partial"
     assert italics_state("plain") == "none"
 
 
-def test_the_model_sees_no_tags(in_flight):
+def test_the_model_sees_no_tags(in_flight: SrtFile) -> None:
     document = document_from_srt_file(in_flight, "en", "fi")
     transcript = build_transcript(document)
     assert "<i>" not in transcript
     assert "Näin hänen lähtevän penkiltä." in transcript
 
 
-def test_a_fully_italic_cue_keeps_its_italics(in_flight, tmp_path):
+def test_a_fully_italic_cue_keeps_its_italics(in_flight: SrtFile, tmp_path: Path) -> None:
     backend = FakeBackend(
         [patch(1, "Näin hänen lähtevän penkiltä.", "Näin hänen lähtevän pankista.")]
     )
@@ -81,7 +83,7 @@ def test_a_fully_italic_cue_keeps_its_italics(in_flight, tmp_path):
     assert in_flight.subtitles[0].content == "<i>Näin hänen lähtevän pankista.</i>"
 
 
-def test_a_partly_italic_cue_is_not_rewritten(in_flight, tmp_path):
+def test_a_partly_italic_cue_is_not_rewritten(in_flight: SrtFile, tmp_path: Path) -> None:
     backend = FakeBackend([patch(2, "Hän sanoi ei.", "Hän kieltäytyi.")])
     result = proofread_srt_file(
         in_flight, backend, ProofreadOptions(report_path=str(tmp_path / "r.json")), "en", "fi"
@@ -91,7 +93,9 @@ def test_a_partly_italic_cue_is_not_rewritten(in_flight, tmp_path):
     assert in_flight.subtitles[1].content == "Hän sanoi <i>ei</i>."
 
 
-def test_pair_mode_reapplies_whole_cue_italics(tmp_path, write_srt):
+def test_pair_mode_reapplies_whole_cue_italics(
+    tmp_path: Path, write_srt: Callable[[Path, str], str]
+) -> None:
     source = write_srt(tmp_path / "en.srt", SOURCE)
     translated = write_srt(tmp_path / "fi.srt", TRANSLATED)
     backend = FakeBackend(
@@ -106,14 +110,16 @@ def test_pair_mode_reapplies_whole_cue_italics(tmp_path, write_srt):
     assert "<i>Näin hänen lähtevän pankista.</i>" in Path(translated).read_text(encoding="utf-8")
 
 
-def test_flagged_cues_get_a_check_line(in_flight):
+def test_flagged_cues_get_a_check_line(in_flight: SrtFile) -> None:
     in_flight.attention = {1: "untranslated"}
     transcript = build_transcript(document_from_srt_file(in_flight, "en", "fi"))
     assert "CHECK: the translation is identical to the original" in transcript
     assert transcript.count("CHECK:") == 1
 
 
-def test_pair_mode_reads_legacy_encodings_and_any_italic_spelling(tmp_path, write_srt):
+def test_pair_mode_reads_legacy_encodings_and_any_italic_spelling(
+    tmp_path: Path, write_srt: Callable[[Path, str], str]
+) -> None:
     source = write_srt(tmp_path / "en.srt", SOURCE)
     translated = tmp_path / "fi.srt"
     translated.write_bytes(

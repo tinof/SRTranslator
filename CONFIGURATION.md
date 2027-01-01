@@ -8,12 +8,12 @@ see [ASS files](#ass-files) below.
 ### Default Values
 
 ```python
-# srtranslator/srt_file.py
+# src/srtranslator/srt_file.py
 SCENE_GAP_SECONDS = 30.0  # A silence this long starts a new scene
 CONTEXT_CHARS_BEFORE = 4000  # Source text before the request
 CONTEXT_CHARS_AFTER = 2000  # Source text after the request
 
-# srtranslator/translators/deepl_api.py (class DeeplApi)
+# src/srtranslator/translators/deepl_api.py (class DeeplApi)
 max_char = 5000  # Characters per request
 max_items = 50  # Cues per request, DeepL's documented limit
 ```
@@ -113,7 +113,7 @@ process list.
 
 `--instruction TEXT` adds a DeepL custom instruction and can be repeated.
 `--instruction-preset fi` adds the 8 built-in Finnish instructions from
-`srtranslator/presets.py`, placed before any `--instruction`. DeepL accepts at most 10
+`src/srtranslator/presets.py`, placed before any `--instruction`. DeepL accepts at most 10
 instructions of 300 characters each, preset included. `fi` is the only preset.
 
 ### Glossary
@@ -155,7 +155,7 @@ These steps run when the file is loaded, before any request is planned.
 | Hearing-impaired filter | `--filter-sdh` | subtitle-filter's rules for asterisks, music, credits, comma spacing and lone dashes. Its font, speaker and greedy sound-effect rules are replaced with ones that keep dialogue, and in-word slashes, `#` before a digit and italics are protected from it |
 | Fragment merging | `--merge-fragments` | Joins two cues that are halves of one sentence |
 
-The limits for fragment merging are in `srtranslator/preprocess.py`, ported from llm-subtrans:
+The limits for fragment merging are in `src/srtranslator/preprocess.py`, ported from llm-subtrans:
 
 ```python
 MERGE_MAX_FRAGMENT_SECONDS = 1.5  # One of the two cues must be this short
@@ -292,9 +292,9 @@ run that follows it.
 ## Current Implementation Notes
 
 ### What's Configurable Now
-- Scene gap and context budgets: the constants at the top of `srtranslator/srt_file.py`
+- Scene gap and context budgets: the constants at the top of `src/srtranslator/srt_file.py`
 - Request size: `max_char` and `max_items` on the translator class
-- Merge limits: the `MERGE_*` constants in `srtranslator/preprocess.py`
+- Merge limits: the `MERGE_*` constants in `src/srtranslator/preprocess.py`
 - Global context: via the `--context` CLI argument
 - Model type: via the `--model-type` CLI argument
 - Custom instructions: via `--instruction` and `--instruction-preset`
