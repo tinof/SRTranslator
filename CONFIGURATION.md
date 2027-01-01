@@ -39,8 +39,8 @@ to the viewer. Scenes decide where requests begin and end. They do not limit the
 3. Consecutive scenes and parts are packed into one request while the result still fits.
 
 A request fits when its text, plus one character per cue, is under `max_char` and it has no
-more than `max_items` cues. `base.Translator` sets `max_items = None`, so the other
-translators are limited by characters only.
+more than `max_items` cues. `base.Translator` sets `max_items = None`, so a custom
+translator that leaves it unset is limited by characters only.
 
 ### Context
 
