@@ -103,7 +103,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
    programme's metadata as context. Outcome: DeepL gets what it can use (style rules, a translation
    memory, what the programme is about) wherever a comparison shows it helps. Gate: a measured
    comparison with the instruction preset for each.
-8. **Engineering** (E1, E2). Function-size lint, `CLAUDE.md` budget, input robustness, CLI
+8. **Engineering** (E1). Function-size lint, `CLAUDE.md` budget, input robustness, CLI
    defaults. Outcome: The code stays small enough to review, odd input files do not break a job,
    and the plain CLI has sensible defaults. Gate: each step's own gate.
 
@@ -326,19 +326,6 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - [E1.5][desk] Trim CLAUDE.md (21345 bytes, budget 8000): move detail to its topic doc or the log.
   Gate: `wc -c CLAUDE.md` at most 8000, and every moved section leaves a pointer to its topic doc
   under `docs/`.
-
-### E2: Input robustness and CLI defaults
-
-- **Status:** Open; BOM-less UTF-16 is decoded (E2.1) and `deepl-api` is the only translator and
-  the default (E2.3), both in the log; the matching `CLAUDE.md` lines (E2.4) are open.
-- **Decided 2026-12-05 (owner):** `deepl-api` becomes the plain CLI's default, and `deepl-scrap`,
-  `translatepy` and `pydeeplx` are removed with their dependencies. (E2.2, in the log.)
-- **Checked 2026-12-06 @44865b3:** stale `CLAUDE.md` lines for E2.4: the overview (`:30`), the
-  structure tree (`:105-108`), the translator list (`:155-175`), the `\N` gotcha's reason
-  (`:281-282`), `keep_italics` (`:315`), the old-default gotcha (`:327`), and `translate` where the
-  abstract method is `translate_single` (`:149-150`, older).
-- [E2.4][desk] Update `CLAUDE.md` (translator list and defaults) to match E2.3. Gate: `rg -n
-  'deepl-scrap' CLAUDE.md` matches only what E2.3 kept. Needs: E2.3.
 
 ### E3: Give the add-on its own checkout
 
