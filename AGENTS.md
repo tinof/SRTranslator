@@ -93,8 +93,7 @@ Two console scripts (`[project.scripts]` in `pyproject.toml`):
 
 - `srtranslator` (`__main__:main`): the general CLI.
 - `srtranslator-trans` (`trans_cli:main`): the DeepL helper with Plex-style output names
-  (`<name>.<lang>.srt`). It was the unversioned script `/home/ubuntu/bin/trans` until
-  2026-10-06. It maps `-s`/`-l` to DeepL codes, extracts subtitles from MKV files, runs
+  (`<name>.<lang>.srt`). It maps `-s`/`-l` to DeepL codes, extracts subtitles from MKV files, runs
   directories in episode order, and calls `__main__.main()` in-process with `deepl-api`,
   `--filter-sdh --merge-fragments --wrap-limit 42` and the target's instruction preset. It
   reads the key from `DEEPL_API_KEY` only and never puts it on a command line.
@@ -113,8 +112,7 @@ llm-subtrans (Gemini); this repo runs only when DeepL is picked in the dashboard
 inherits the add-on's env (its `GEMINI_THINKING_LEVEL=low` reaches the proof-read unless
 `SRTRANSLATOR_PROOFREAD_THINKING` is set). Its DeepL
 engine runs the command named by `TRANSLATE_BIN` as `<bin> -s <source> [-l <target>] <file>`.
-`srtranslator-trans` is the versioned replacement for the old `trans` script and is the value
-`TRANSLATE_BIN` should hold.
+`TRANSLATE_BIN` should hold `srtranslator-trans`.
 
 - The add-on installs with `--no-deps --no-build-isolation`. A new runtime dependency here
   must already be in the add-on image, or the import fails there. `chardet` and
@@ -159,6 +157,7 @@ SRTranslator/
 │   │   ├── guards.py       # Per-patch safety checks, all computed in code
 │   │   ├── apply.py        # Guard pipeline, dedup and the change cap
 │   │   ├── engine.py       # Orchestration, cost guard, batching, report
+│   │   ├── models.py       # Patch, usage and error types; imports no optional SDK
 │   │   ├── cost.py         # Token estimate and price table
 │   │   ├── report.py       # <output>.proofread.json
 │   │   └── backends/       # base protocol, gemini (google-genai), claude (anthropic), fake (tests)
@@ -251,17 +250,17 @@ produces a patch that no longer matches and is rejected instead of applied.
   behaves exactly as it does without the stage. Get this wrong and dash dialogue collapses.
   The model never sees the placeholder, so `check_sanity` rejects one arriving in a patch:
   `wrap_lines()` would otherwise turn it into a speaker line no guard had inspected.
-- **`document.DIALOGUE_DASHES` is the single definition of what opens a speaker turn**, and
-  `guards` imports it. They disagreed once: `is_dialogue_text` matched only the ASCII hyphen
-  while the guards accepted en and em dashes. A cue whose hyphens DeepL returned as en dashes
-  was then treated as narration, and its correction was flattened onto one line, silently
-  merging two speakers. If you touch one, touch both.
+- **`document.DIALOGUE_DASHES` defines what opens a speaker turn in the proof-reading stage.**
+  `guards` and `evaluate` import it. Change the set there, and give no check in this stage its
+  own list: a cue that one check reads as dialogue and another as narration gets its correction
+  flattened onto one line, which merges two speakers. Fragment merging keeps a separate list,
+  `preprocess._DASHES`.
 - **Guards must validate the exact string that will be written.** `apply.decide` canonicalises
   `after` through `guards.canonical` *before* any check runs. Validating the raw model string
   and writing a tidied one let a blank line survive as a third speaker line.
 - **Whole-cue booleans are not enough for a multi-speaker cue.** `check_negation` compares line
   by line when the line count is unchanged. A single presence check for the cue let one
-  speaker'"'"'s negation be removed while another'"'"'s kept the cue looking negative.
+  speaker's negation be removed while another's kept the cue looking negative.
 - **The model never sees tags.** `document.to_display` strips them, because the guards reject
   any correction containing markup. `ProofreadCue.italics` remembers `none`, `all` or
   `partial`: `apply_italics` wraps a corrected `all` cue in `<i>` again, and
@@ -269,8 +268,7 @@ produces a patch that no longer matches and is rejected instead of applied.
   correction cannot say which words were italic.
 - **Flagged cues reach the model as `CHECK:` lines.** `SrtFile.attention` (`empty`,
   `untranslated`, `dialogue_lines`) is copied into `ProofreadDocument.attention` and printed
-  under the cue. That changed the transcript format, so `PROMPT_FORMAT_VERSION` is `2`. Bump
-  it again whenever the transcript changes.
+  under the cue. Bump `PROMPT_FORMAT_VERSION` whenever the transcript format changes.
 - **A dash with nothing after it is not an utterance.** `check_structure` rejects it; the line
   count and the dash both survive such a patch, so nothing else catches it.
 - **Pair mode does no wrapping afterwards.** `_render_for_file` therefore keeps whatever line
@@ -322,26 +320,22 @@ See `docs/create_translator.md` and `examples/custom_translator.py`.
   restores `raw_contents` after loading the `.tmp` file, which otherwise overwrites the
   source text of every resumed cue with that cue's own translation.
 - **The DeepL API does not strip `\N`.** Verified live across every parameter combination,
-  both models, and a bare request: a literal `\N` comes back intact. The comment claiming
-  otherwise, and the placeholder machinery built on it, predate the API translator and
-  presumably describe one of the removed translators. The placeholder still runs; do not
-  take it as evidence that DeepL drops `\N`.
+  both models, and a bare request: a literal `\N` comes back intact. The placeholder below
+  still runs; do not take it as evidence that DeepL drops `\N`.
 - **ASS line breaks travel as a backslash placeholder.** `ass_file` swaps `\N` for
   `ASS_LINE_BREAK_PADDED` (four backslashes, space padded) and `wrap_lines` restores any run
   of two or more backslashes. Use a lambda replacement in `re.sub` for both, because a
   literal replacement string re-escapes the backslashes. The older character-class version
   ate the characters next to the placeholder and never restored `\N`.
-  The encoding must stay **above** the `-` dialogue branch: that branch `continue`s, so a
-  two-speaker line such as `-Are you sure?\N-Quite sure.` used to skip the placeholder
-  entirely. pyass never yields a real newline in event text, so the `////` substitution in
-  that branch is dead code for ASS and only the `continue` mattered.
+  The swap runs for every event, including two-speaker lines such as
+  `-Are you sure?\N-Quite sure.`; do not move it behind a branch that skips some lines.
 - **`util.fit_context` measures the wire size, not UTF-8 bytes.** The client posts JSON
   through requests with `ensure_ascii=True`, so non-ASCII doubles in size. It is a backstop
   that never fires under the current context budgets.
-- **`SrtFile` and `AssFile` no longer share their chunking and context logic.** `SrtFile`
+- **`SrtFile` and `AssFile` have separate chunking and context logic.** `SrtFile`
   plans requests with `_plan_chunks` (30 s scenes, split at the longest pause) and sends plain
-  source lines before, inside and after the request as context. `AssFile` kept the older
-  scheme: 2.0 s scenes, `_get_next_chunk`, context limited to the scene with `Scene N` /
+  source lines before, inside and after the request as context. `AssFile` uses
+  2.0 s scenes, `_get_next_chunk`, context limited to the scene with `Scene N` /
   `Previous dialogue:` headings. Decoding, empty-cue removal, italics, `--filter-sdh`,
   `--merge-fragments` and the post-request checks exist only in `SrtFile`. `SrtFile` keeps a
   `raw_contents` map for clean context; `AssFile` uses `util.clean_context_line` instead.
