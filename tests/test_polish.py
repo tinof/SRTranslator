@@ -43,7 +43,9 @@ TRANSLATIONS = {
 }
 
 
-def patch(cue_id: int, before: str, after: str, category: str = "wrong_sense") -> dict[str, Any]:
+def patch(
+    cue_id: int, before: str, after: str, category: str = "wrong_sense"
+) -> dict[str, int | str]:
     return {
         "id": cue_id,
         "before": before,
