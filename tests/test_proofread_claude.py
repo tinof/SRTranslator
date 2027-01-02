@@ -257,7 +257,7 @@ def test_a_client_that_cannot_be_built_is_unavailable(
 ) -> None:
     monkeypatch.setenv("CLAUDE_API_KEY", "k")
 
-    def explode(**kwargs: Any) -> Never:
+    def explode(**kwargs: object) -> Never:
         raise RuntimeError("bad proxy settings")
 
     monkeypatch.setattr(anthropic, "Anthropic", explode)
