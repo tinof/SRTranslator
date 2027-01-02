@@ -274,7 +274,7 @@ def test_a_client_that_cannot_authenticate_is_reported_as_unavailable(
 
     from google import genai
 
-    def explode(**kwargs: Any) -> Never:
+    def explode(**kwargs: object) -> Never:
         raise RuntimeError("could not find default credentials")
 
     monkeypatch.setattr(genai, "Client", explode)
