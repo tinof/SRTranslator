@@ -1,5 +1,5 @@
 from datetime import timedelta
-from typing import Any
+from typing import TypedDict, Unpack
 
 import pytest
 
@@ -20,18 +20,28 @@ def make_cue(target: str, cue_id: int = 1, seconds: float = 4.0) -> ProofreadCue
     )
 
 
-def make_patch(before: str, after: str, **kwargs: Any) -> Patch:
-    fields = {
-        "id": 1,
-        "before": before,
-        "after": after,
-        "category": "mistranslation",
-        "severity": "major",
-        "source_evidence": "",
-        "reason": "",
-    }
-    fields.update(kwargs)
-    return Patch(**fields)
+class PatchFields(TypedDict, total=False):
+    """The fields of Patch a test may override."""
+
+    id: int
+    category: str
+    severity: str
+    source_evidence: str
+    reason: str
+
+
+def make_patch(before: str, after: str, **overrides: Unpack[PatchFields]) -> Patch:
+    fields: PatchFields = {"id": 1, "category": "mistranslation", "severity": "major"}
+    fields.update(overrides)
+    return Patch(
+        id=fields["id"],
+        before=before,
+        after=after,
+        category=fields["category"],
+        severity=fields["severity"],
+        source_evidence=fields.get("source_evidence", ""),
+        reason=fields.get("reason", ""),
+    )
 
 
 def make_document(cues: list[ProofreadCue]) -> ProofreadDocument:
