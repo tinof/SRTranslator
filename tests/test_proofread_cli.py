@@ -2,7 +2,6 @@ import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -26,14 +25,14 @@ class ExplodingTranslator:
 
     max_char = 1500
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(self, **kwargs: object) -> None:
         raise AssertionError("a translator must not be constructed for --proofread-only")
 
 
 class FakeTranslator:
     max_char = 1500
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(self, **kwargs: object) -> None:
         pass
 
     def translate(
