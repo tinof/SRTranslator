@@ -35,7 +35,7 @@ fi
 
 # Persist PATH for the rest of the session's commands.
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
-  echo "export PATH=\"$HOME/.local/bin:\$PATH\"" >>"$CLAUDE_ENV_FILE"
+  echo "export PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:\$PATH\"" >>"$CLAUDE_ENV_FILE"
 fi
 
 # Dynamic versioning needs a git repo; a fresh session always has one, but be safe.
