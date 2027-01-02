@@ -19,10 +19,10 @@ def text(value: str) -> SimpleNamespace:
 
 
 def message(
-    blocks: list[Any],
+    blocks: list[SimpleNamespace],
     *,
     stop_reason: str = "end_turn",
-    stop_details: Any = None,
+    stop_details: SimpleNamespace | None = None,
     model: str = "claude-sonnet-5-5",
     input_tokens: int = 20_000,
     output_tokens: int = 1_200,
