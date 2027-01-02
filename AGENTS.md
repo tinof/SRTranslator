@@ -334,9 +334,10 @@ See `docs/create_translator.md` and `examples/custom_translator.py`.
   that never fires under the current context budgets.
 - **`SrtFile` and `AssFile` have separate chunking and context logic.** `SrtFile`
   plans requests with `_plan_chunks` (30 s scenes, split at the longest pause) and sends plain
-  source lines before, inside and after the request as context. `AssFile` uses
-  2.0 s scenes, `_get_next_chunk`, context limited to the scene with `Scene N` /
-  `Previous dialogue:` headings. Decoding, empty-cue removal, italics, `--filter-sdh`,
+  source lines before, inside and after the request as context. `AssFile` splits requests by
+  size alone (`_get_next_chunk`), so one request can cross scenes (2.0 s gap). Its context is the
+  surrounding lines of the scene the request starts in, under `Scene N` / `Previous dialogue:`
+  headings, plus every line of the request. Decoding, empty-cue removal, italics, `--filter-sdh`,
   `--merge-fragments` and the post-request checks exist only in `SrtFile`. `SrtFile` keeps a
   `raw_contents` map for clean context; `AssFile` uses `util.clean_context_line` instead.
 - **Two scene gaps, on purpose.** `srt_file.SCENE_GAP_SECONDS` (30 s) plans DeepL requests.
