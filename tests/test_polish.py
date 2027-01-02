@@ -72,7 +72,7 @@ class FakeDeepL:
     max_char = 5000
     max_items = 50
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(self, **kwargs: object) -> None:
         pass
 
     def translate(
