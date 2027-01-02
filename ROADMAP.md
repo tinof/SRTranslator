@@ -310,12 +310,8 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### E1: Code size
 
-- **Status:** Open; two functions exceed 50 statements, no function lint runs in `make check`,
-  and `AGENTS.md` is over its byte budget.
-- [E1.1][desk][batch] Turn on Ruff `PLR0915` with `lint.pylint.max-statements = 50` in `pyproject.toml`,
-  and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `src/srtranslator/__main__.py:561`)
-  and `-- E1.3` (`run_proofread`, `src/srtranslator/proofread/engine.py:129`). Gate: `make check` green, and a probe
-  function with 51 statements makes `uv run ruff check` fail.
+- **Status:** Partial; `make check` refuses functions over 50 statements (E1.1, log). `main` and
+  `run_proofread` still exceed it, and `AGENTS.md` is over its byte budget.
 - [E1.2][desk][batch] Split `main` in `src/srtranslator/__main__.py` (74 statements) by phase and drop its
   marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
 - [E1.3][desk][batch] Split `run_proofread` in `src/srtranslator/proofread/engine.py` (72 statements) by phase
