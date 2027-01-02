@@ -2,7 +2,6 @@
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -35,7 +34,7 @@ Hän sanoi <i>ei</i>.
 """
 
 
-def patch(cue_id: int, before: str, after: str) -> dict[str, Any]:
+def patch(cue_id: int, before: str, after: str) -> dict[str, int | str]:
     return {
         "id": cue_id,
         "before": before,
