@@ -1,5 +1,7 @@
 import textwrap
+from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -28,25 +30,27 @@ def cue(start: float, end: float, cue_id: int = 1) -> ProofreadCue:
     )
 
 
-def test_placeholder_round_trip():
+def test_placeholder_round_trip() -> None:
     assert to_display("-Kylla////-Ei") == "-Kylla\n-Ei"
     assert target_to_internal("-Kylla\n-Ei", True) == "-Kylla////-Ei"
     assert target_to_internal("yksi\nkaksi", False) == "yksi kaksi"
 
 
-def test_is_dialogue_text():
+def test_is_dialogue_text() -> None:
     assert is_dialogue_text("-Kylla\n-Ei")
     assert is_dialogue_text("- Kylla")
     assert not is_dialogue_text("Kylla\n-Ei")
     assert not is_dialogue_text("")
 
 
-def test_detect_scene_starts_splits_on_a_two_second_gap():
+def test_detect_scene_starts_splits_on_a_two_second_gap() -> None:
     cues = [cue(0, 1, 1), cue(1.5, 2.5, 2), cue(10, 11, 3)]
     assert detect_scene_starts(cues) == [0, 2]
 
 
-def test_document_from_srt_file_pairs_source_with_translation(tmp_path, write_srt):
+def test_document_from_srt_file_pairs_source_with_translation(
+    tmp_path: Path, write_srt: Callable[[Path, str], str]
+) -> None:
     path = write_srt(
         tmp_path / "in.srt",
         """
@@ -75,7 +79,7 @@ def test_document_from_srt_file_pairs_source_with_translation(tmp_path, write_sr
     assert document.name == "in.srt"
 
 
-def test_document_from_pair_aligns_by_index(source_path, translated_path):
+def test_document_from_pair_aligns_by_index(source_path: str, translated_path: str) -> None:
     document, subs = document_from_pair(source_path, translated_path, "en", "fi")
 
     assert len(document.cues) == 4
@@ -87,7 +91,9 @@ def test_document_from_pair_aligns_by_index(source_path, translated_path):
     assert document.scene_starts == [0, 2]
 
 
-def test_document_from_pair_refuses_mismatched_files(tmp_path, source_path, write_srt):
+def test_document_from_pair_refuses_mismatched_files(
+    tmp_path: Path, source_path: str, write_srt: Callable[[Path, str], str]
+) -> None:
     short = write_srt(
         tmp_path / "short_fi.srt",
         """
@@ -101,7 +107,9 @@ def test_document_from_pair_refuses_mismatched_files(tmp_path, source_path, writ
     assert "4 cues" in str(error.value)
 
 
-def test_resume_keeps_the_source_text_for_already_translated_cues(tmp_path, write_srt):
+def test_resume_keeps_the_source_text_for_already_translated_cues(
+    tmp_path: Path, write_srt: Callable[[Path, str], str]
+) -> None:
     """A resumed run must still compare Finnish against English, not against Finnish."""
     path = write_srt(
         tmp_path / "sample.srt",
@@ -137,7 +145,7 @@ def test_resume_keeps_the_source_text_for_already_translated_cues(tmp_path, writ
 # --- regressions found in adversarial review -------------------------------
 
 
-def test_typographic_dialogue_dashes_count_as_dialogue():
+def test_typographic_dialogue_dashes_count_as_dialogue() -> None:
     """A translator may return en dashes for the hyphens it was given. Treating
     such a cue as narration flattened its correction and lost a speaker turn."""
     assert is_dialogue_text("–Kyllä\n–Ei")
@@ -145,7 +153,7 @@ def test_typographic_dialogue_dashes_count_as_dialogue():
     assert target_to_internal("–Kyllä\n–Ei", True) == "–Kyllä////–Ei"
 
 
-def test_an_en_dash_cue_round_trips_through_the_pipeline_form():
+def test_an_en_dash_cue_round_trips_through_the_pipeline_form() -> None:
     document = ProofreadDocument(
         cues=[
             ProofreadCue(
@@ -166,14 +174,16 @@ def test_an_en_dash_cue_round_trips_through_the_pipeline_form():
     assert target_to_internal("–Kyllä\n–En", cue.is_dialogue) == "–Kyllä////–En"
 
 
-def test_alignment_error_is_a_proofread_error():
+def test_alignment_error_is_a_proofread_error() -> None:
     """The CLI catches ProofreadError; a bare Exception reached the user as a traceback."""
     from srtranslator.proofread.models import ProofreadError
 
     assert issubclass(ProofreadAlignmentError, ProofreadError)
 
 
-def test_pair_mode_refuses_files_whose_timelines_diverge(tmp_path, write_srt):
+def test_pair_mode_refuses_files_whose_timelines_diverge(
+    tmp_path: Path, write_srt: Callable[[Path, str], str]
+) -> None:
     """Equal cue counts do not mean the cues correspond. A dropped opening cue
     pairs every line with the wrong source, and the preconditions cannot see it."""
     source = write_srt(
@@ -213,7 +223,9 @@ def test_pair_mode_refuses_files_whose_timelines_diverge(tmp_path, write_srt):
     assert "drift apart" in str(error.value)
 
 
-def test_pair_mode_accepts_a_uniformly_resynced_translation(tmp_path, write_srt):
+def test_pair_mode_accepts_a_uniformly_resynced_translation(
+    tmp_path: Path, write_srt: Callable[[Path, str], str]
+) -> None:
     """ffsubsync shifts every cue by the same amount; that is still the same file."""
     source = write_srt(
         tmp_path / "s.srt",

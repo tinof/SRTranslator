@@ -6,6 +6,8 @@ This is a fork of [sinedie/SRTranslator](https://github.com/sinedie/SRTranslator
 
 ## Install
 
+SRTranslator needs Python 3.12 or newer.
+
 ```bash
 # Using uv (recommended)
 uv tool install git+https://github.com/tinof/SRTranslator.git
@@ -505,20 +507,23 @@ cd SRTranslator
 # Install dependencies
 make install
 
-# Run checks (linting + type checking)
+# Lint, type check and test, as CI does
 make check
 
-# Run tests
+# Run only the tests
 make test
 
-# Format code
+# Format and auto-fix
 make fmt
 
 # Build package
 make build
 ```
 
-See [AGENTS.md](AGENTS.md) for more development details.
+See [docs/development.md](docs/development.md) for the
+workflow, [docs/installation.md](docs/installation.md) for installing uv and Python, and
+[AGENTS.md](AGENTS.md) for the code conventions. The project follows the
+[simple-modern-uv](https://github.com/tinof/simple-modern-uv) template.
 
 ## Blender integration
 

@@ -1,37 +1,53 @@
-[build-system]
-requires = ["hatchling", "uv-dynamic-versioning"]
-build-backend = "hatchling.build"
+# ---- Project Info and Dependencies ----
+
+[project.urls]
+Homepage = "https://github.com/tinof/SRTranslator"
+Repository = "https://github.com/tinof/SRTranslator"
+# Documentation = "https://..."
 
 [project]
 name = "srtranslator"
 description = "Translate .srt and .ass subtitle files from the CLI"
+authors = [
+    { name="EAR", email="sinedie@protonmail.com" },
+]
 readme = "README.md"
 license = "LicenseRef-Free"
-requires-python = ">=3.10"
-authors = [
-  { name = "EAR", email = "sinedie@protonmail.com" }
-]
-keywords = ["python", "srt", "languages", "translator", "subtitles"]
-classifiers = [
-  "Environment :: Console",
-  "Intended Audience :: End Users/Desktop",
-  "License :: Free for non-commercial use",
-  "Operating System :: MacOS :: MacOS X",
-  "Operating System :: POSIX :: Linux",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
-  "Topic :: Multimedia :: Video",
-  "Topic :: Utilities",
-]
+requires-python = ">=3.12,<4.0"
 dynamic = ["version"]
+keywords = ["python", "srt", "languages", "translator", "subtitles"]
+
+# https://pypi.org/classifiers/
+# Adjust as needed:
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "License :: Free for non-commercial use",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Utilities",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
+    # This package is not published to PyPI. This classifier makes PyPI reject an
+    # accidental upload. Remove it (and set publish_to_pypi) if you later publish.
+    "Private :: Do Not Upload",
+]
+
+
+# ---- Main dependencies ----
+
 dependencies = [
-  "chardet>=5.2,<6",
-  "deepl>=1.33",
-  "pyass>=0.1.4",
-  "srt>=3.5.3",
-  "subtitle-filter>=1.5,<2",
+    "chardet>=5.2,<6",
+    "deepl>=1.33",
+    "pyass>=0.1.4",
+    "srt>=3.5.3",
+    "subtitle-filter>=1.5,<2",
 ]
 
 [project.optional-dependencies]
@@ -40,67 +56,172 @@ dependencies = [
 # anthropic release the add-on image carries, with transform_schema and the
 # server-side refusal fallback on the beta stream.
 proofread = [
-  "anthropic>=2.5",
-  "google-genai>=1.61",
-  "pydantic>=2.9",
+    "anthropic>=2.5",
+    "google-genai>=1.61",
+    "pydantic>=2.9",
+]
+
+
+# ---- Dev dependencies ----
+
+[dependency-groups]
+# Pinned build backend, installed into the venv so `make build` can use
+# `uv build --no-build-isolation` with locked, reviewed versions. Keep these in
+# sync with [build-system].requires below.
+build = [
+    "hatchling==1.33.0",
+    "uv-dynamic-versioning==0.14.1",
+]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-sugar>=1.1.1",
+    "ruff>=0.17.6",
+    "codespell>=2.4.3",
+    "ty>=1.5.0",
+    # The proofread extra, repeated so that a plain `uv run pytest` has it.
+    "anthropic>=2.5",
+    "google-genai>=1.61",
+    "pydantic>=2.9",
 ]
 
 [project.scripts]
 srtranslator = "srtranslator.__main__:main"
 srtranslator-trans = "srtranslator.trans_cli:main"
 
-[project.urls]
-Homepage = "https://github.com/tinof/SRTranslator"
-Repository = "https://github.com/tinof/SRTranslator"
 
-[dependency-groups]
-dev = [
-  "pytest>=7.4",
-  "pytest-sugar>=1.0",
-  "ruff>=0.9",
-  "basedpyright>=1.24",
-  "anthropic>=2.5",
-  "google-genai>=1.61",
-  "pydantic>=2.9",
-]
+# ---- Build system ----
+
+# Dynamic versioning from:
+# https://github.com/ninoseki/uv-dynamic-versioning/
+
+[build-system]
+requires = ["hatchling==1.33.0", "uv-dynamic-versioning==0.14.1"]
+build-backend = "hatchling.build"
 
 [tool.hatch.version]
 source = "uv-dynamic-versioning"
+# Note JSON schemas don't seem to be right for tool.hatch.version.source so
+# this may cause false warnings in IDEs.
+# https://github.com/ninoseki/uv-dynamic-versioning/issues/21
 
 [tool.uv-dynamic-versioning]
-enable = true
 vcs = "git"
 style = "pep440"
 bump = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["srtranslator"]
+# The source location for the package.
+packages = ["src/srtranslator"]
+
+[tool.hatch.build.targets.sdist]
+# Publish source, tests, and user-facing documentation without repository-management
+# files such as workflows, agent integrations, or local tooling state.
+include = [
+    "/src",
+    "/tests",
+    "/docs",
+    "/README.md",
+    "/LICENSE.md",
+]
+
+
+# ---- Tool Settings ----
 
 [tool.ruff]
+# Set as desired, typically 88 (black standard) or 100 (wide).
 line-length = 100
-target-version = "py312"
+# The target Python version is inferred from requires-python above.
+# Flowmark owns Markdown formatting; Ruff owns Python source formatting.
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
-extend-select = ["E", "F", "I", "UP", "B"]
-ignore = ["E501", "B027"]
+select = [
+    # See: https://docs.astral.sh/ruff/rules/
+    # Basic list from: https://docs.astral.sh/ruff/linter/#rule-selection
+    "E", # https://docs.astral.sh/ruff/rules/#error-e
+    "F", # https://docs.astral.sh/ruff/rules/#pyflakes-f
+    "UP", # https://docs.astral.sh/ruff/rules/#pyupgrade-up
+    "B", # https://docs.astral.sh/ruff/rules/#flake8-bugbear-b
+    "I", # https://docs.astral.sh/ruff/rules/#isort-i
+    # Low-noise additions that catch real bugs and keep code idiomatic:
+    "SIM", # https://docs.astral.sh/ruff/rules/#flake8-simplify-sim
+    "C4", # https://docs.astral.sh/ruff/rules/#flake8-comprehensions-c4
+    "PT", # https://docs.astral.sh/ruff/rules/#flake8-pytest-style-pt
+    "RUF", # https://docs.astral.sh/ruff/rules/#ruff-specific-rules-ruf
+    # Checks ty leaves to Ruff: missing annotations and use of private members.
+    "ANN", # https://docs.astral.sh/ruff/rules/#flake8-annotations-ann
+    "SLF", # https://docs.astral.sh/ruff/rules/#flake8-self-slf
+    # Functions that are too long (limit in [tool.ruff.lint.pylint] below):
+    "PLR0915", # https://docs.astral.sh/ruff/rules/too-many-statements/
+    # Other possibilities:
+    # "D", # https://docs.astral.sh/ruff/rules/#pydocstyle-d
+    # "Q", # https://docs.astral.sh/ruff/rules/#flake8-quotes-q
+    # "COM", # https://docs.astral.sh/ruff/rules/#flake8-commas-com
+    # "PL", # https://docs.astral.sh/ruff/rules/#pylint-pl
+]
+ignore = [
+    # Disable some rules that are overly pedantic. Add/remove as desired:
+    "E501", # https://docs.astral.sh/ruff/rules/line-too-long/
+    "E731", # https://docs.astral.sh/ruff/rules/lambda-assignment/
+    "ANN401", # https://docs.astral.sh/ruff/rules/any-type/
+    # Curly quotes and other typographic Unicode are fine in strings and comments:
+    "RUF001", # https://docs.astral.sh/ruff/rules/ambiguous-unicode-character-string/
+    "RUF002", # https://docs.astral.sh/ruff/rules/ambiguous-unicode-character-docstring/
+    "RUF003", # https://docs.astral.sh/ruff/rules/ambiguous-unicode-character-comment/
+    # We use both ruff formatter and linter so some rules should always be disabled.
+    # See: https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
+    "W191", # https://docs.astral.sh/ruff/rules/tab-indentation/
+    "E111", # https://docs.astral.sh/ruff/rules/indentation-with-invalid-multiple/
+    "E114", # https://docs.astral.sh/ruff/rules/indentation-with-invalid-multiple-comment/
+    "E117", # https://docs.astral.sh/ruff/rules/over-indented/
+    "D206", # https://docs.astral.sh/ruff/rules/docstring-tab-indentation/
+    "D300", # https://docs.astral.sh/ruff/rules/triple-single-quotes/
+    "Q000", # https://docs.astral.sh/ruff/rules/bad-quotes-inline-string/
+    "Q001", # https://docs.astral.sh/ruff/rules/bad-quotes-multiline-string/
+    "Q002", # https://docs.astral.sh/ruff/rules/bad-quotes-docstring/
+    "Q003", # https://docs.astral.sh/ruff/rules/avoidable-escaped-quote/
+    "COM812", # https://docs.astral.sh/ruff/rules/missing-trailing-comma/
+    "COM819", # https://docs.astral.sh/ruff/rules/prohibited-trailing-comma/
+    "ISC002", # https://docs.astral.sh/ruff/rules/multi-line-implicit-string-concatenation/
+]
 
-[tool.basedpyright]
-pythonVersion = "3.12"
-include = ["srtranslator", "tests"]
-typeCheckingMode = "basic"
-reportAny = false
-reportMissingTypeStubs = false
-reportUnusedImport = false
-reportAttributeAccessIssue = false
-reportArgumentType = false
-reportReturnType = false
-reportAssignmentType = false
-reportOptionalMemberAccess = false
-reportCallIssue = false
-reportGeneralTypeIssues = false
-reportIndexIssue = false
-reportIncompatibleMethodOverride = false
+[tool.ruff.lint.per-file-ignores]
+# Tests may reach into private members.
+"tests/**" = ["SLF001"]
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
+[tool.ruff.lint.pylint]
+# PLR0915: the most statements one function may have.
+max-statements = 50
+
+[tool.ty.src]
+# ty is both the type checker in `make check` and the language server Claude Code and
+# editors run, so the two report the same errors from these settings.
+# https://docs.astral.sh/ty/reference/configuration/
+include = ["src", "tests"]
+
+[tool.ty.rules]
+# Off by default in ty. All rules: https://docs.astral.sh/ty/reference/rules/
+possibly-unresolved-reference = "error"
+missing-type-argument = "error"
+# Require a rule name: `# ty: ignore[rule]`. Obsolete ignores already fail by default.
+blanket-ignore-comment = "error"
+
+[tool.codespell]
+# Finnish and language codes: the pronoun "te", and the tags "tha" and "vie".
+ignore-words-list = "te,tha,vie"
+# skip = "foo.py,bar.py"
+
+[tool.pytest]
+# Native TOML configuration (pytest 9+).
+# `strict` turns on strict config, markers, xfail, and parametrize ids, so typos
+# in markers or settings fail loudly instead of silently doing nothing.
+strict = true
+addopts = ["-ra"]
+# Delete a passing run's temp files when it ends; keep only failing tests'.
+tmp_path_retention_policy = "failed"
 python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+testpaths = ["tests"]
+norecursedirs = []
+filterwarnings = []

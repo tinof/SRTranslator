@@ -1,0 +1,148 @@
+# Development
+
+## Setting Up uv
+
+This project is set up to use [uv](https://docs.astral.sh/uv/) to manage Python and
+dependencies. First, be sure you
+[have uv installed](https://docs.astral.sh/uv/getting-started/installation/).
+
+[Fork the project][project-fork] (having your own fork will make it easier to
+contribute) and
+[clone it](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
+
+[project-fork]: https://github.com/tinof/SRTranslator/fork
+
+## Basic Developer Workflows
+
+The `Makefile` simply offers shortcuts to `uv` commands for developer convenience.
+(For clarity, GitHub Actions don’t use the Makefile and just call `uv` directly.)
+
+```shell
+# Select only the checked-in uv settings so ambient user configuration cannot alter
+# dependency resolution or make uv.lock nonportable. The Makefile does this itself.
+export UV_CONFIG_FILE="$PWD/uv.toml"
+
+# First, install all dependencies and set up your virtual environment.
+# This runs `uv sync --all-extras --all-groups` to install runtime, development,
+# optional, and locked build dependencies.
+make install
+
+# Install, auto-format, and check, including tests (the default target):
+make
+
+# Format and auto-fix (codespell, ruff check --fix, ruff format; mutates files):
+make fmt
+
+# Check-only, matching CI (lock, codespell, ruff, ty, pytest; never modifies files):
+make check
+
+# The same without the tests:
+make lint-check
+
+# Type check only:
+make typecheck
+
+# Run tests, or only those matching a name:
+make test
+make test-one PATTERN=italics
+
+# Build the wheel and source distribution:
+make build
+
+# Delete the build artifacts, tool caches and the .venv virtual environment:
+make clean
+
+# Upgrade dependencies to compatible versions:
+make upgrade
+
+# To run tests by hand:
+uv run pytest   # all tests
+uv run pytest -s tests/test_srt_file.py  # one test file, showing output
+uv run pytest -k italics  # tests matching a name
+
+# Build and install current dev executables, to let you use your dev copies
+# as local tools:
+uv tool install --editable .
+
+# Dependency management directly with uv:
+# Add a new dependency (the checked-in uv.toml applies the 14-day cool-off):
+UV_CONFIG_FILE="$PWD/uv.toml" uv add package_name
+# Add a development dependency:
+UV_CONFIG_FILE="$PWD/uv.toml" uv add --dev package_name
+# Update to latest compatible versions (including dependencies on git repos):
+uv sync --upgrade
+# Update a specific package:
+uv lock --upgrade-package package_name
+
+# Activate the project's virtual environment (created by `make install`) in a shell:
+source .venv/bin/activate
+```
+
+See [uv docs](https://docs.astral.sh/uv/) for details.
+
+## IDE Setup
+
+If you use VSCode or a fork like Cursor or Windsurf, you can install the following
+extensions:
+
+- [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python)
+
+- [Ruff](https://marketplace.visualstudio.com/items?itemName=charliermarsh.ruff) for
+  formatting and linting on save.
+
+- [ty](https://marketplace.visualstudio.com/items?itemName=astral-sh.ty) for type
+  checking and code navigation.
+
+## Supply Chain Hardening
+
+Dependencies are an attack surface.
+Before adding or upgrading any dependency, follow
+[**supply-chain-hardening**](https://github.com/jlevy/supply-chain-hardening), a concise
+cross-ecosystem guide on installing dependencies safely.
+Its key defaults:
+
+- **Cool-off period:** As a balanced default, do not install or upgrade to a release
+  less than 14 days old unless a reviewed exception applies; the delay targets the
+  window when newly compromised or broken releases are most likely to be detected and
+  yanked, though age alone is not proof that a package is safe.
+  uv supports a relative
+  [dependency cooldown](https://docs.astral.sh/uv/concepts/resolution/#dependency-cooldowns)
+  such as `"14 days"`. This project records the policy in `uv.toml`; the Makefile, CI,
+  and examples select that file explicitly so user- or system-level
+  [uv configuration](https://docs.astral.sh/uv/configuration/files/) cannot leak into
+  the committed lockfile.
+  Override it explicitly for a stricter window, such as
+  `UV_EXCLUDE_NEWER="30 days" make upgrade`. For an approved fresh-release exception,
+  keep the global gate intact with a package-scoped `exclude-newer-package` entry in
+  `uv.toml`: use a timestamped cutoff (`package-name = "YYYY-MM-DDTHH:MM:SSZ"`) for a
+  third-party release such as a CVE fix and remove it once the release clears the normal
+  window, or `package-name = false` only for a standing first-party exemption.
+  Then run `UV_CONFIG_FILE="$PWD/uv.toml" uv lock --upgrade-package package-name` and
+  commit `uv.toml` and `uv.lock` together so `--locked` CI reproduces the exact
+  resolution.
+
+- **Vet before adding:** Confirm the package is needed, verify its canonical repository
+  and spelling (typosquats are common), inspect release notes and lockfile diffs, and
+  prefer small, well-tested first-party code over an unnecessary dependency (without
+  reimplementing cryptography or security-sensitive parsers).
+
+- **Pin, lock, and audit:** Commit your `uv.lock`, pin GitHub Actions to full commit
+  SHAs, and run a vulnerability audit
+  (`uv audit --locked --config-file uv.toml --preview-features audit-command` or
+  `pip-audit`) after dependency changes.
+  Advisory audits catch known vulnerabilities but are not malware scanners.
+
+## Documentation
+
+- [uv docs](https://docs.astral.sh/uv/)
+
+- [ty docs](https://docs.astral.sh/ty/)
+
+* * *
+
+*This file was built with
+[simple-modern-uv](https://github.com/tinof/simple-modern-uv).*
+
+<!-- This document follows common-doc-guidelines.md.
+See github.com/jlevy/practical-prose and review guidelines before editing.
+-->

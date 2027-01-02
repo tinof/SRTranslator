@@ -1,8 +1,11 @@
 import textwrap
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 from srtranslator.ass_file import AssFile
+from srtranslator.translators.base import Translator
 
 ASS_HEADER = """
 [Script Info]
@@ -17,7 +20,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
 
-def write_ass(tmp_path, *texts):
+def write_ass(tmp_path: Path, *texts: str) -> Path:
     lines = [
         f"Dialogue: 0,0:00:{i:02d}.00,0:00:{i + 1:02d}.00,Default,,0,0,0,,{text}"
         for i, text in enumerate(texts)
@@ -30,7 +33,7 @@ def write_ass(tmp_path, *texts):
     return path
 
 
-def texts(ass_file):
+def texts(ass_file: AssFile) -> list[str]:
     return [event.text for event in ass_file.subtitles.events]
 
 
@@ -44,7 +47,7 @@ def texts(ass_file):
         r"spaced \N break",
     ],
 )
-def test_line_break_placeholder_round_trips(tmp_path, original):
+def test_line_break_placeholder_round_trips(tmp_path: Path, original: str) -> None:
     r"""\N survives the encode/restore cycle without eating neighbours."""
     ass_file = AssFile(str(write_ass(tmp_path, original)))
 
@@ -59,7 +62,7 @@ def test_line_break_placeholder_round_trips(tmp_path, original):
     assert texts(ass_file)[0] == original.replace(" \\N ", "\\N")
 
 
-def test_neighbouring_characters_are_not_eaten(tmp_path):
+def test_neighbouring_characters_are_not_eaten(tmp_path: Path) -> None:
     ass_file = AssFile(str(write_ass(tmp_path, r"The ship is ready\Nto sail.")))
 
     encoded = texts(ass_file)[0]
@@ -68,7 +71,7 @@ def test_neighbouring_characters_are_not_eaten(tmp_path):
     assert "read " not in encoded
 
 
-def test_restore_tolerates_collapsed_backslashes(tmp_path):
+def test_restore_tolerates_collapsed_backslashes(tmp_path: Path) -> None:
     """A translator may return fewer backslashes than were sent."""
     ass_file = AssFile(str(write_ass(tmp_path, r"Hello\NWorld")))
     ass_file.subtitles.events[0].text = "Hola \\\\ Mundo"
@@ -78,7 +81,7 @@ def test_restore_tolerates_collapsed_backslashes(tmp_path):
     assert texts(ass_file)[0] == r"Hola\NMundo"
 
 
-def test_single_backslash_is_left_alone(tmp_path):
+def test_single_backslash_is_left_alone(tmp_path: Path) -> None:
     ass_file = AssFile(str(write_ass(tmp_path, "path C:\\temp here")))
 
     ass_file.wrap_lines()
@@ -86,7 +89,7 @@ def test_single_backslash_is_left_alone(tmp_path):
     assert "\\N" not in texts(ass_file)[0]
 
 
-def test_context_includes_current_chunk(tmp_path):
+def test_context_includes_current_chunk(tmp_path: Path) -> None:
     ass_file = AssFile(str(write_ass(tmp_path, "First line.", "Second line.")))
 
     context = ass_file._build_deepl_context(
@@ -101,7 +104,7 @@ def test_context_includes_current_chunk(tmp_path):
     assert "First line." in context
 
 
-def test_context_skips_already_translated_lines_on_resume(tmp_path):
+def test_context_skips_already_translated_lines_on_resume(tmp_path: Path) -> None:
     ass_file = AssFile(str(write_ass(tmp_path, "First.", "Second.", "Third.")))
     # Simulate a resumed run: the first two entries hold translated text
     ass_file.start_from = 2
@@ -118,7 +121,7 @@ def test_context_skips_already_translated_lines_on_resume(tmp_path):
     assert context is None
 
 
-def test_context_has_no_placeholder_leftovers(tmp_path):
+def test_context_has_no_placeholder_leftovers(tmp_path: Path) -> None:
     ass_file = AssFile(str(write_ass(tmp_path, r"ready\Nto sail", "-Yes\n-No", "Later.")))
 
     context = ass_file._build_deepl_context(
@@ -135,7 +138,7 @@ def test_context_has_no_placeholder_leftovers(tmp_path):
     assert "ready to sail" in context
 
 
-def test_dash_dialogue_line_break_round_trips(tmp_path):
+def test_dash_dialogue_line_break_round_trips(tmp_path: Path) -> None:
     r"""Two-speaker lines must get the placeholder like any other line.
 
     The dash branch used to `continue` past the \N encoding, so the most common
@@ -153,23 +156,28 @@ def test_dash_dialogue_line_break_round_trips(tmp_path):
     assert texts(ass_file)[0] == original
 
 
-class FakeTranslator:
+class FakeTranslator(Translator):
     """Returns each line prefixed, preserving whatever placeholders it is given."""
 
     max_char = 40
 
-    def __init__(self):
-        self.contexts = []
+    def __init__(self) -> None:
+        self.contexts: list[str | None] = []
 
-    def translate(self, text, source_language, destination_language, context=None):
+    def translate_single(self, *args: Any, **kwargs: Any) -> str:
+        raise AssertionError("translate() is overridden")
+
+    def translate(
+        self, text: Any, source_language: str, destination_language: str, context: str | None = None
+    ) -> Any:
         self.contexts.append(context)
         return [f"ES:{line}" for line in text]
 
-    def quit(self):
+    def quit(self) -> None:
         pass
 
 
-def test_chunk_index_advances_across_chunks(tmp_path):
+def test_chunk_index_advances_across_chunks(tmp_path: Path) -> None:
     """The second chunk must not report the first chunk's indices."""
     # max_char=40 forces more than one chunk
     ass_file = AssFile(

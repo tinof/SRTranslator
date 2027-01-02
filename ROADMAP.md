@@ -104,7 +104,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
    programme's metadata as context. Outcome: DeepL gets what it can use (style rules, a translation
    memory, what the programme is about) wherever a comparison shows it helps. Gate: a measured
    comparison with the instruction preset for each.
-8. **Engineering** (E1). Function-size lint, `CLAUDE.md` budget, input robustness, CLI
+8. **Engineering** (E1). Function-size lint, `AGENTS.md` budget, input robustness, CLI
    defaults. Outcome: The code stays small enough to review, odd input files do not break a job,
    and the plain CLI has sensible defaults. Gate: each step's own gate.
 
@@ -130,8 +130,8 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - **Status:** Open; `--tag-handling-version` exists (Q2.5, in the log); sentence grouping (Q2.1)
   has not started.
 - DeepL translates each list entry on its own; `context` is only a hint
-  (`srtranslator/translators/deepl_api.py:152-177`). `merge_continuations` joins only fragments of
-  1.5 s or less with gaps of 0.3 s or less (`srtranslator/preprocess.py:347-353`), so most
+  (`src/srtranslator/translators/deepl_api.py:153-178`). `merge_continuations` joins only fragments of
+  1.5 s or less with gaps of 0.3 s or less (`src/srtranslator/preprocess.py:345-351`), so most
   sentences that cross a cue boundary reach DeepL in pieces and come back with the wrong case
   endings and word order.
 - Prior art, read in code on 2026-12-05 (log). SRTAITranslate merges at most 3 cues under 260
@@ -150,10 +150,10 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   handling before 2025-12-01 stays on v1 until it sends the parameter, and v2 parses XML strictly.
   `--tag-handling-version` sends it (Q2.5); `srtranslator-trans` does not, until Q2.6 decides.
 - [Q2.1][desk] Behind a new `--sentence-groups` flag (off by default) in
-  `srtranslator/__main__.py`, group consecutive cues that form one sentence (no sentence-ending
-  punctuation, gap under 1.0 s, no dialogue dash, at most 3 cues) in `srtranslator/srt_file.py`
+  `src/srtranslator/__main__.py`, group consecutive cues that form one sentence (no sentence-ending
+  punctuation, gap under 1.0 s, no dialogue dash, at most 3 cues) in `src/srtranslator/srt_file.py`
   into one DeepL text with self-closing `<cb n="i"/>` boundary tags under `tag_handling="xml"`
-  (`srtranslator/translators/deepl_api.py`), and split the translation back at the tags; when a tag
+  (`src/srtranslator/translators/deepl_api.py`), and split the translation back at the tags; when a tag
   is missing, duplicated or out of order, translate that group cue by cue. Gate: `make check && make
   test`, with fake-translator tests for grouping, split-back, tag-loss fallback, italics inside a
   group and the escaping of `&` and `<`.
@@ -162,10 +162,10 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   Q1.3 DeepL baseline (Q1.2 metrics plus a blind read of the grouped cues). Gate: the comparison in
   the log and the owner's decision whether `srtranslator-trans` turns it on. Needs: Q2.1, Q1.3.
 - [Q2.3][desk] Only if the owner's Q2.2 decision is to turn it on: pass `--sentence-groups` from
-  `srtranslator/trans_cli.py`; otherwise drop this step. Gate: `make check && make test`, with a
+  `src/srtranslator/trans_cli.py`; otherwise drop this step. Gate: `make check && make test`, with a
   `tests/test_cli_deepl.py` case for the flag in the argv. Needs: Q2.2.
 - [Q2.4][desk] Add `--sentence-split {tags,proportional}` (default `tags`) in
-  `srtranslator/__main__.py`. In `proportional` mode `srtranslator/srt_file.py` sends a group as one
+  `src/srtranslator/__main__.py`. In `proportional` mode `src/srtranslator/srt_file.py` sends a group as one
   plain text without boundary tags and splits the translation back at word boundaries in proportion
   to the source cue lengths, preferring a cut after punctuation; a group with fewer words than cues
   is translated cue by cue. Q2.1's tag mode falls back to cue by cue whenever DeepL moves a tag,
@@ -182,15 +182,15 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - **Status:** Open.
 - The reviewer reports meaning errors and literal idioms only; it must not report "wording that is
   already correct but which you would have phrased differently"
-  (`srtranslator/proofread/prompt.py:55`), and every patch is dropped when more than max(3, 30 %) of
-  cues are patched (`srtranslator/proofread/apply.py:96-116`). Word-for-word Finnish passes through.
+  (`src/srtranslator/proofread/prompt.py:53`), and every patch is dropped when more than max(3, 30 %) of
+  cues are patched (`src/srtranslator/proofread/apply.py:94-114`). Word-for-word Finnish passes through.
 - **Decided 2026-12-05 (owner):** build the fluency pass as an option: `--proofread-mode fluency`,
   the model of the meaning pass, and its own cap of 15 % of cues. `srtranslator-trans` does not turn
   it on; that is decided with the Q3.3 rating. (Q3.1, in the log.)
 - [Q3.2][desk] Add `--proofread-mode {meaning,fluency}` (default `meaning`) in
-  `srtranslator/__main__.py`, a `fluency` category in `srtranslator/proofread/schema.py` and
-  `srtranslator/proofread/prompt.py` (bump `PROMPT_FORMAT_VERSION`), and a separate cap for fluency
-  patches (15 % of cues, with the floor of three) in `srtranslator/proofread/apply.py`; every guard in `srtranslator/proofread/guards.py`
+  `src/srtranslator/__main__.py`, a `fluency` category in `src/srtranslator/proofread/schema.py` and
+  `src/srtranslator/proofread/prompt.py` (bump `PROMPT_FORMAT_VERSION`), and a separate cap for fluency
+  patches (15 % of cues, with the floor of three) in `src/srtranslator/proofread/apply.py`; every guard in `src/srtranslator/proofread/guards.py`
   still runs on them. Gate: `make check && make test`, with fake-backend tests: a fluency patch passes
   in `fluency` mode, is rejected in `meaning` mode, and still fails the negation, number, name and
   length guards.
@@ -205,7 +205,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   comparison (Q4.2) and `--style-profile` (Q4.3) are open.
 - The locked `deepl` 2.0.0 accepts `style_rule`, `translation_memory`,
   `translation_memory_threshold` and `style_profile` on `translate_text` (checked 2026-12-05);
-  `srtranslator/translators/deepl_api.py` sends all but `style_profile` (Q4.1). Whether a style
+  `src/srtranslator/translators/deepl_api.py` sends all but `style_profile` (Q4.1). Whether a style
   rule works for Finnish, combines with `custom_instructions`, and beats the preset is unknown.
 - `/v3/languages?resource=translate_text` reports `style_rules` and `translation_memory` as `stable`
   for `fi` (read 2026-12-05), so both are available for Finnish. Whether they beat the preset is
@@ -220,8 +220,8 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   the decision in the log. Needs: Q4.1, Q1.3.
 - **Decided 2027-01-01 (owner):** Q4.3 waits for Q4.2, which shows whether style rules beat the
   preset at all.
-- [Q4.3][desk][batch] Add `--style-profile` in `srtranslator/__main__.py` and
-  `srtranslator/translators/deepl_api.py`, and let `srtranslator/trans_cli.py` read it from
+- [Q4.3][desk][batch] Add `--style-profile` in `src/srtranslator/__main__.py` and
+  `src/srtranslator/translators/deepl_api.py`, and let `src/srtranslator/trans_cli.py` read it from
   `DEEPL_STYLE_PROFILE`. When it is set, send `style_profile` and leave out `custom_instructions`,
   the glossary, the style rule, the translation memory and its threshold, with one warning that
   names what was left out. Gate: `make check && make test`, with tests on the request arguments
@@ -234,7 +234,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   the log); whether the add-on sets it waits on Q5.2.
 - yeager/kodi-subtitle-translator sends one line such as `TV series: <name> | Season 1, Episode 2 |
   Genre: <genre> | <plot, 150 characters>` as DeepL's `context` (`lib/translators.py:60-83` and
-  `:224-227` at `520fd38`). Here `--context` exists (`srtranslator/__main__.py:175`) and `DeeplApi`
+  `:224-227` at `520fd38`). Here `--context` exists (`src/srtranslator/__main__.py:175`) and `DeeplApi`
   puts it before the dialogue context; `srtranslator-trans` sets it from `SRTRANSLATOR_CONTEXT`.
   Context is not billed.
 - The add-on knows the title of each job; this repo sees only a file name. An environment variable
@@ -251,15 +251,15 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - **Status:** Open.
 - The add-on's default engine is llm-subtrans, whose output gets no guarded review.
   `--proofread-only` needs equal cue counts and passes `_check_timeline_alignment`
-  (`srtranslator/proofread/document.py:215`); llm-subtrans may merge or split cues, and the pair is
+  (`src/srtranslator/proofread/document.py:214`); llm-subtrans may merge or split cues, and the pair is
   then refused.
 - [A2.1][owner][gemini][reassess] Run `srtranslator <fi.srt> --proofread-only --source <en.srt> -i en
   -o fi --proofread-dry-run` on five llm-subtrans outputs from the add-on. Gate: for each, whether
   the pair is accepted and how many patches pass, in the log.
 - [A2.2][desk] When cue counts differ, pair each target cue with the source cues it overlaps in time
-  in `srtranslator/proofread/document.py` and `run_proofread_only` (`srtranslator/__main__.py`), so
+  in `src/srtranslator/proofread/document.py` and `run_proofread_only` (`src/srtranslator/__main__.py`), so
   merged or split cues can be reviewed. Estimate and remove the uniform shift first, which
-  `_check_timeline_alignment` accepts (`MAX_OFFSET_SPREAD_SECONDS`, `document.py:208-212`), and
+  `_check_timeline_alignment` accepts (`MAX_OFFSET_SPREAD_SECONDS`, `document.py:207-211`), and
   refuse the pair when a target cue's overlap is ambiguous. Gate: `make check && make test`, with
   tests for a merged pair, a split pair, a uniformly shifted pair with a merged cue, and a
   non-uniformly shifted pair that is refused. Needs: A2.1.
@@ -277,14 +277,14 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 - **Decided 2027-01-01 (owner):** a correction may grow by up to 8 characters whatever the
   percentage (A3.3); the speed check still applies.
 - Two candidates in this code, untested. The reviewer gets no number: the instruction says "about
-  as long" (`srtranslator/proofread/prompt.py:67`) and the transcript prints times as `MM:SS`
-  (`prompt.py:117-123`). And `too_long` is relative, 25 % over the quoted line
-  (`srtranslator/proofread/guards.py:173-197`, `engine.py:39`), so a 10-character line may grow to 12.
-- `too_fast_to_read` measures the raw cue duration against 19.55 cps (`guards.py:173-197`), before
+  as long" (`src/srtranslator/proofread/prompt.py:65`) and the transcript prints times as `MM:SS`
+  (`prompt.py:115-121`). And `too_long` is relative, 25 % over the quoted line
+  (`src/srtranslator/proofread/guards.py:171-195`, `engine.py:40`), so a 10-character line may grow to 12.
+- `too_fast_to_read` measures the raw cue duration against 19.55 cps (`guards.py:171-195`), before
   `fix-finnish-subs` extends a cue into free time after it (sisusub
   `docs/dev-notes-2026-12-05-srtranslator.md`).
 - Do not relax `check_precondition` by ignoring line breaks. `check_structure` counts the lines of
-  `patch.before`, not of the cue (`guards.py:111`), so a one-line quote of a two-speaker cue would
+  `patch.before`, not of the cue (`guards.py:109`), so a one-line quote of a two-speaker cue would
   pass and the correction would merge the speakers.
 - Sonnet applied 101 corrections where Gemini Flash applied 19 on the neighbouring episode. Only
   the categories and severities in a kept report can say whether that is errors found or rewording.
@@ -292,7 +292,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   one repair round for length rejections; a speed check that counts the free time after the cue.
 - [A3.1][desk][batch] For each `too_long` and `too_fast_to_read` rejection, record the measured lengths,
   the cue duration, the speed and the limit that applied, as a new key on the rejected entry of the
-  report (`srtranslator/proofread/guards.py`, `apply.py`, `models.py`, `report.py`; new keys only,
+  report (`src/srtranslator/proofread/guards.py`, `apply.py`, `models.py`, `report.py`; new keys only,
   the add-on reads this file). Gate: `make check && make test`, with tests for the detail of both
   reasons and for the existing keys staying as they are.
 - [A3.2][owner][deepl][reassess] Run three DeepL translations through the add-on and hand over the
@@ -300,7 +300,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   (rejections by reason; for length rejections how far over the limit and whether free time
   followed the cue; applied corrections by category and severity), and the owner's choice among the
   fixes above. Needs: A3.1.
-- [A3.3][desk] In `check_length` (`srtranslator/proofread/guards.py`), refuse a correction as
+- [A3.3][desk] In `check_length` (`src/srtranslator/proofread/guards.py`), refuse a correction as
   `too_long` only when it exceeds the relative cap and also grows by more than 8 characters. The
   speed check stays as it is. Gate: `make check && make test`, with tests that a 5-character line
   may grow to 8, that growth of 9 characters over the cap is refused, and that a fast cue is still
@@ -310,18 +310,14 @@ nothing has measured quality yet, then the changes most likely to move it, then 
 
 ### E1: Code size
 
-- **Status:** Open; two functions exceed 50 statements, no function lint runs in `make check`,
-  and `CLAUDE.md` is over its byte budget.
-- [E1.1][desk][batch] Turn on Ruff `PLR0915` with `lint.pylint.max-statements = 50` in `pyproject.toml`,
-  and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `srtranslator/__main__.py:559`)
-  and `-- E1.3` (`run_proofread`, `srtranslator/proofread/engine.py:128`). Gate: `make check` green, and a probe
-  function with 51 statements makes `uv run ruff check` fail.
-- [E1.2][desk][batch] Split `main` in `srtranslator/__main__.py` (74 statements) by phase and drop its
+- **Status:** Partial; `make check` refuses functions over 50 statements (E1.1, log). `main` and
+  `run_proofread` still exceed it, and `AGENTS.md` is over its byte budget.
+- [E1.2][desk][batch] Split `main` in `src/srtranslator/__main__.py` (74 statements) by phase and drop its
   marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
-- [E1.3][desk][batch] Split `run_proofread` in `srtranslator/proofread/engine.py` (72 statements) by phase
+- [E1.3][desk][batch] Split `run_proofread` in `src/srtranslator/proofread/engine.py` (72 statements) by phase
   and drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
-- [E1.5][desk] Trim CLAUDE.md (21345 bytes, budget 8000): move detail to its topic doc or the log.
-  Gate: `wc -c CLAUDE.md` at most 8000, and every moved section leaves a pointer to its topic doc
+- [E1.5][desk] Trim AGENTS.md (24656 bytes, budget 8000): move detail to its topic doc or the log.
+  Gate: `wc -c AGENTS.md` at most 8000, and every moved section leaves a pointer to its topic doc
   under `docs/`.
 
 ### E3: Give the add-on its own checkout
@@ -334,7 +330,7 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   example a `git worktree` updated after each merge), in the add-on's compose file, and restart
   `stremio-addon`. Gate: `docker inspect stremio-addon` shows the new source, and one DeepL job
   writes `<name>.fi.srt` and its report.
-- [E3.2][desk] Update the add-on section of `CLAUDE.md` and drop the checkout reminder from
+- [E3.2][desk] Update the add-on section of `AGENTS.md` and drop the checkout reminder from
   `.claude/workflow.md` to match E3.1. Gate: both files name the new checkout path. Needs: E3.1.
 
 ### E4: Current DeepL library and dependencies
@@ -352,13 +348,13 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   add-on's roadmap and blocks S1.3 there.
 - `deepl` 2.0.0 raises `ValueError` for a list of texts that holds `""`; 1.32.0 sends it (both run
   on 2026-12-05). `AssFile.translate` sends every event text, empty ones included
-  (`srtranslator/ass_file.py:290`); since E4.1 `DeeplApi` keeps them out of the request. Every
+  (`src/srtranslator/ass_file.py:293`); since E4.1 `DeeplApi` keeps them out of the request. Every
   keyword `DeeplApi._request_kwargs` sends is still a parameter in 2.0.0, and the client's retry
   and timeout defaults keep their values (5 and 10 s). The suite replaces `DeepLClient` with a
   fake (`tests/test_deepl_api.py:49`); `tests/test_deepl_contract.py` (E4.2) checks the request
   keywords and the result fields against the installed library instead.
 - Text translation stays on `/v2/translate`. Only the language list moved: `/v3/languages` replaces
-  the deprecated `/v2/languages`, from which the tables in `srtranslator/trans_cli.py` were copied
+  the deprecated `/v2/languages`, from which the tables in `src/srtranslator/trans_cli.py` were copied
   on 2026-10-06. The changelog notes and the survey are in the log (2026-12-05).
 - [E4.3][owner][deepl] Live smoke run on the 2.0.0 lock: `uv run srtranslator <sample>.srt -i en -o
   fi -t deepl-api --no-proofread` on a sample of about 20 cues (about 1,000 billed characters).
@@ -369,11 +365,11 @@ nothing has measured quality yet, then the changes most likely to move it, then 
   job. Gate: `docker exec stremio-addon python -c "import deepl; print(deepl.__version__)"` prints
   `2.0.0`, and the job writes `<name>.fi.srt` and its report. Needs: E4.3.
 - [E4.9][desk] Re-tune `decode_subtitle_bytes` (`_MULTIBYTE_PREFIXES`, `CHARDET_MIN_CONFIDENCE` in
-  `srtranslator/preprocess.py`) for the current `chardet` (7.8.0 on 2027-01-01) and lift the
+  `src/srtranslator/preprocess.py`) for the current `chardet` (7.8.0 on 2027-01-01) and lift the
   `chardet>=5.2,<6` pin in `pyproject.toml` and `uv.lock`. The add-on image runs this checkout on
   5.2.0 until its own S1.3 ships, so both versions must work. Gate: `make check && make test` on the
   current `chardet`, and the decoding tests also pass with `uv run --with 'chardet==5.2.0' pytest`.
-- [E4.10][desk] Rewrite the `chardet` pin note in `CLAUDE.md` ("Used by the Stremio subtitles
+- [E4.10][desk] Rewrite the `chardet` pin note in `AGENTS.md` ("Used by the Stremio subtitles
   add-on") to match E4.9; it still calls the add-on's S1.3 deferred, which the owner revived on
   2026-11-17. Gate: the note names the versions E4.9 tested and no `<6` pin in this repo.
   Needs: E4.9.

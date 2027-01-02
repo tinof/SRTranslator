@@ -396,3 +396,15 @@ Read from the add-on's `data/activity-log.db` (read-only). The add-on logs reaso
   drop its marker. Gate: `make check && make test`, behaviour unchanged. Needs: E1.1.
 - **Closed 2027-01-01 (owner):** overtaken. `ruff check --select PLR0915` with a limit of 50 reports
   only `main` (74 statements) and `run_proofread` (72).
+
+## 2027-01-02: E1.1 Turn on the function-length lint (PR #29)
+
+- [E1.1][desk][batch] Turn on Ruff `PLR0915` with `lint.pylint.max-statements = 50` in `pyproject.toml`,
+  and mark the current violations `# noqa: PLR0915 -- E1.2` (`main`, `src/srtranslator/__main__.py:561`)
+  and `-- E1.3` (`run_proofread`, `src/srtranslator/proofread/engine.py:129`). Gate: `make check` green, and a probe
+  function with 51 statements makes `uv run ruff check` fail.
+- Evidence: `make check` green (371 passed); a probe function with 51 statements failed
+  `uv run ruff check` with `PLR0915 Too many statements (51 > 50)`.
+- Resolution: shipped with the move to the simple-modern-uv template (v1.1.0), which turns the rule
+  on. The same PR moved `srtranslator/` to `src/srtranslator/` and `CLAUDE.md` to `AGENTS.md`; older
+  entries in this log keep the old paths. Two markers remain, for E1.2 and E1.3.

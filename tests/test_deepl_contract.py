@@ -7,7 +7,7 @@ import deepl
 from srtranslator.translators.deepl_api import DeeplApi
 
 
-def test_request_kwargs_match_deepl_translate_text_signature():
+def test_request_kwargs_match_deepl_translate_text_signature() -> None:
     translator = DeeplApi(
         "test-key",
         context="Global context",
@@ -56,7 +56,7 @@ def test_request_kwargs_match_deepl_translate_text_signature():
     sig.bind(translator.translator, "Hello", **kwargs)
 
 
-def test_text_result_exposes_billed_characters_and_model_type_used():
+def test_text_result_exposes_billed_characters_and_model_type_used() -> None:
     result = deepl.TextResult(
         "Hei",
         "EN",

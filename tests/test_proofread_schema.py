@@ -1,3 +1,5 @@
+from typing import get_args
+
 import pytest
 
 pytest.importorskip("pydantic")
@@ -31,39 +33,39 @@ VALID = {
 
 
 def literal_values(field: str) -> set[str]:
-    annotation = ProofreadResponse.model_fields["patches"].annotation.__args__[0]
-    return set(annotation.model_fields[field].annotation.__args__)
+    patch_model = get_args(ProofreadResponse.model_fields["patches"].annotation)[0]
+    return set(get_args(patch_model.model_fields[field].annotation))
 
 
-def test_the_schema_offers_exactly_the_documented_vocabulary():
+def test_the_schema_offers_exactly_the_documented_vocabulary() -> None:
     assert literal_values("category") == set(CATEGORIES)
     assert literal_values("severity") == set(SEVERITIES)
 
 
-def test_round_trip():
+def test_round_trip() -> None:
     patches = parse_response(VALID)
     assert len(patches) == 1
     assert patches[0].id == 7
     assert patches[0].category == "wrong_sense"
 
 
-def test_a_missing_field_is_refused():
+def test_a_missing_field_is_refused() -> None:
     broken = {"patches": [{k: v for k, v in VALID["patches"][0].items() if k != "after"}]}
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="after"):
         parse_response(broken)
 
 
-def test_an_invented_category_is_refused():
+def test_an_invented_category_is_refused() -> None:
     broken = {"patches": [dict(VALID["patches"][0], category="style")]}
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="category"):
         parse_response(broken)
 
 
-def test_an_empty_answer_is_valid():
+def test_an_empty_answer_is_valid() -> None:
     assert parse_response({"patches": []}) == []
 
 
-def test_google_genai_accepts_the_schema():
+def test_google_genai_accepts_the_schema() -> None:
     types = pytest.importorskip("google.genai.types")
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
@@ -74,9 +76,10 @@ def test_google_genai_accepts_the_schema():
     assert config.response_schema is ProofreadResponse
 
 
-def test_the_instruction_names_the_languages_and_carries_finnish_notes():
+def test_the_instruction_names_the_languages_and_carries_finnish_notes() -> None:
     finnish = build_system_instruction("en", "fi")
-    assert "English" in finnish and "Finnish" in finnish
+    assert "English" in finnish
+    assert "Finnish" in finnish
     assert "sinuttelu" in finnish
 
     swedish = build_system_instruction("en", "sv")
@@ -84,7 +87,9 @@ def test_the_instruction_names_the_languages_and_carries_finnish_notes():
     assert prompt_digest(finnish) != prompt_digest(swedish)
 
 
-def test_the_transcript_numbers_cues_and_marks_scenes(source_path, translated_path):
+def test_the_transcript_numbers_cues_and_marks_scenes(
+    source_path: str, translated_path: str
+) -> None:
     from srtranslator.proofread.document import document_from_pair
 
     document, _ = document_from_pair(source_path, translated_path, "en", "fi")
@@ -100,7 +105,9 @@ def test_the_transcript_numbers_cues_and_marks_scenes(source_path, translated_pa
     assert "Review ONLY the cues with ids 2 to 3." in ranged
 
 
-def test_an_auto_source_language_is_labelled_readably(source_path, translated_path):
+def test_an_auto_source_language_is_labelled_readably(
+    source_path: str, translated_path: str
+) -> None:
     from srtranslator.proofread.document import document_from_pair
 
     document, _ = document_from_pair(source_path, translated_path, "auto", "fi")

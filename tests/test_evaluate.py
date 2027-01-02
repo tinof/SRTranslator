@@ -1,7 +1,5 @@
 """Tests for the offline subtitle evaluation scorer (srtranslator.evaluate)."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import sys

@@ -1,0 +1,381 @@
+import contextlib
+import os
+import re
+from collections.abc import Callable, Generator
+from typing import IO
+
+import pyass
+
+from .translators.base import Translator
+from .util import clean_context_line, fit_context, show_progress
+
+# Translation engines drop a literal "\N", so it is swapped for a run of
+# backslashes that survives the round trip, padded so it never glues to a word.
+ASS_LINE_BREAK = "\\" * 4
+ASS_LINE_BREAK_PADDED = f" {ASS_LINE_BREAK} "
+
+
+class AssFile:
+    """ASS file class abstraction
+
+    Args:
+        filepath (str): file path of ass
+    """
+
+    def __init__(
+        self, filepath: str, progress_callback: Callable[..., None] = show_progress
+    ) -> None:
+        self.filepath = filepath
+        self.backup_file = f"{self.filepath}.tmp"
+        self.start_from = 0
+        self.current_subtitle = 0
+        self.text_styles: list[str] = []
+        self.progress_callback = progress_callback
+
+        print(f"Loading {filepath} as ASS")
+        with open(filepath, encoding="utf-8", errors="ignore") as input_file:
+            self.subtitles: pyass.Script = self.load_from_file(input_file)
+
+        self._load_backup()
+
+    def _load_backup(self) -> None:
+        if not os.path.exists(self.backup_file):
+            return
+
+        print(f"Backup file found = {self.backup_file}")
+        with open(self.backup_file, encoding="utf-8", errors="ignore") as input_file:
+            subtitles = self.load_from_file(input_file)
+
+            self.start_from = len(subtitles.events)
+            self.current_subtitle = self.start_from
+            print(f"Starting from subtitle {self.start_from}")
+            self.subtitles.events = [
+                *subtitles.events,
+                *self.subtitles.events[self.start_from :],
+            ]
+
+    def load_from_file(self, input_file: IO[str]) -> pyass.Script:
+        ass_file = pyass.load(input_file)
+        ass_file.events = sorted(ass_file.events, key=lambda e: e.start)
+        return self._clean_subs_content(ass_file)
+
+    def _get_next_chunk(self, chunk_size: int = 4500) -> Generator[list[pyass.Event]]:
+        """Get a portion of the subtitles at the time based on the chunk size
+
+        Args:
+            chunk_size (int, optional): Maximum number of letter in text chunk. Defaults to 4500.
+
+        Yields:
+            Generator: Each chunk at the time
+        """
+        portion = []
+
+        for subtitle in self.subtitles.events[self.start_from :]:
+            # Manage ASS styles for subtitle before add it to the portion
+            # Extract a list of styles
+            # Replace the styles by |
+
+            # Each style starts with { and end with }
+            # If we have an "}" then we can split and keep the part on the left and keep it in our list
+            for i in subtitle.text.split("{"):
+                if "}" in i:
+                    self.text_styles.append("{" + i.split("}")[0] + "}")
+
+            subtitle.text = re.sub(r"{.*?}", r"|", subtitle.text)
+
+            # Calculate new chunk size if subtitle content is added to actual chunk
+            n_char = (
+                sum(len(sub.text) for sub in portion)  # All subtitles in chunk
+                + len(subtitle.text)  # New subtitle
+                + len(portion)  # Break lines in chunk
+                + 1  # New breakline
+            )
+
+            # If chunk goes beyond the limit, yield it
+            if n_char >= chunk_size and len(portion) != 0:
+                yield portion
+                portion = []
+
+            # Put subtitle content in chunk
+            portion.append(subtitle)
+
+        # Yield last chunk
+        yield portion
+
+    def _clean_subs_content(self, subtitles: pyass.Script) -> pyass.Script:
+        """Cleans subtitles content and delete line breaks
+
+        Args:
+            subtitles List of subtitles
+
+        Returns:
+            Same list of subtitles, but cleaned
+        """
+        cleanr = re.compile("<.*?>")
+
+        for sub in subtitles.events:
+            sub.text = cleanr.sub("", sub.text)
+            # No real equivalent in ASS
+            # sub.text = srt.make_legal_content(sub.content)
+            sub.text = sub.text.strip()
+
+            if sub.text == "":
+                sub.text = "..."
+
+            # Swap the ASS line break for a placeholder that survives translation.
+            # Whitespace already around it is absorbed by the padding, and the
+            # neighbouring characters are left intact. A lambda replacement avoids
+            # backslash escaping in re.sub. This runs for every line: two-speaker
+            # lines starting with "-" used to skip it and lost their break.
+            sub.text = re.sub(r"\s*\\N\s*", lambda _: ASS_LINE_BREAK_PADDED, sub.text)
+
+            sub.text = sub.text.replace("\n", " ")
+            sub.text = re.sub(r" {2,}", " ", sub.text).strip()
+
+        return subtitles
+
+    def wrap_lines(self, line_wrap_limit: int = 50) -> None:
+        """
+
+        Args:
+            line_wrap_limit (int): Number of maximum characters in a line before wrap. Defaults to 50. (not used)
+        """
+        for sub in self.subtitles.events:
+            sub.text = sub.text.replace("////", "\n")
+            # Restore ASS line breaks. Translation can change the number of
+            # backslashes and the spacing around them, so accept any run of two or
+            # more. A lone backslash is left alone, it may be real dialogue.
+            sub.text = re.sub(r"\s*\\{2,}\s*", lambda _: r"\N", sub.text)
+
+    def _detect_scenes(self, scene_gap_seconds: float = 2.0) -> list[int]:
+        """Detect scene boundaries based on time gaps between subtitles."""
+        scene_starts = [0]
+
+        for i in range(1, len(self.subtitles.events)):
+            prev_sub = self.subtitles.events[i - 1]
+            curr_sub = self.subtitles.events[i]
+
+            gap = (curr_sub.start - prev_sub.end).total_seconds()
+
+            if gap >= scene_gap_seconds:
+                scene_starts.append(i)
+
+        return scene_starts
+
+    def _build_deepl_context(
+        self,
+        scene_index: int,
+        chunk_start_idx: int,
+        chunk_end_idx: int,
+        scene_start_idx: int,
+        scene_end_idx: int,
+        max_history_chars_before: int = 2000,
+        max_history_chars_after: int = 1000,
+        max_summary_chars: int = 2000,
+    ) -> str | None:
+        """Build DeepL context parameter (llm-subtrans style)."""
+        # Build history_before. Never walk below start_from: on a resumed run
+        # those entries hold already translated text, not source language.
+        history_before_lines = []
+        current_before_chars = 0
+        history_floor = max(scene_start_idx, self.start_from)
+
+        for i in range(chunk_start_idx - 1, history_floor - 1, -1):
+            line_content = clean_context_line(self.subtitles.events[i].text)
+            if not line_content or line_content == "...":
+                continue
+
+            formatted_line = f"{i + 1}. {line_content}"
+            line_length = len(formatted_line) + 1
+
+            if current_before_chars + line_length > max_history_chars_before:
+                break
+
+            history_before_lines.insert(0, formatted_line)
+            current_before_chars += line_length
+
+        # Build history_after
+        history_after_lines = []
+        current_after_chars = 0
+
+        for i in range(chunk_end_idx + 1, scene_end_idx + 1):
+            line_content = clean_context_line(self.subtitles.events[i].text)
+            if not line_content or line_content == "...":
+                continue
+
+            formatted_line = f"{i + 1}. {line_content}"
+            line_length = len(formatted_line) + 1
+
+            if current_after_chars + line_length > max_history_chars_after:
+                break
+
+            history_after_lines.append(formatted_line)
+            current_after_chars += line_length
+
+        # Build scene summary for distant history
+        scene_summary_lines = []
+        if chunk_start_idx - history_floor > len(history_before_lines) + 5:
+            summary_chars = 0
+            for i in range(history_floor, chunk_start_idx - len(history_before_lines)):
+                line_content = clean_context_line(self.subtitles.events[i].text)
+                if not line_content or line_content == "...":
+                    continue
+
+                truncated = line_content[:50] + ("..." if len(line_content) > 50 else "")
+                summary_chars += len(truncated) + 1
+
+                if summary_chars > max_summary_chars:
+                    break
+
+                scene_summary_lines.append(truncated)
+
+        # Compose final context string
+        context_parts = []
+        context_parts.append(f"Scene {scene_index + 1}")
+
+        if scene_summary_lines:
+            context_parts.append("\nEarlier in this scene:")
+            context_parts.append("\n".join(scene_summary_lines))
+
+        if history_before_lines:
+            context_parts.append("\nPrevious dialogue:")
+            context_parts.append("\n".join(history_before_lines))
+
+        if history_after_lines:
+            context_parts.append("\nUpcoming dialogue:")
+            context_parts.append("\n".join(history_after_lines))
+
+        return "\n".join(context_parts) if len(context_parts) > 1 else None
+
+    def translate(
+        self,
+        translator: Translator,
+        source_language: str,
+        destination_language: str,
+    ) -> None:
+        """Translate ASS file using a translator of your choose
+
+        Args:
+            translator (Translator): Translator object of choose
+            destination_language (str): Destination language (must be coherent with your translator)
+            source_language (str): Source language (must be coherent with your translator)
+        """
+        print("Starting translation")
+
+        # Detect scene boundaries
+        scene_starts = self._detect_scenes()
+        if os.environ.get("DEBUG_CONTEXT"):
+            print(f"Detected {len(scene_starts)} scenes in subtitle file")
+
+        # Build scene map
+        scene_map = {}
+        for scene_idx, start_idx in enumerate(scene_starts):
+            end_idx = (
+                scene_starts[scene_idx + 1] - 1
+                if scene_idx + 1 < len(scene_starts)
+                else len(self.subtitles.events) - 1
+            )
+            for sub_idx in range(start_idx, end_idx + 1):
+                scene_map[sub_idx] = (scene_idx, start_idx, end_idx)
+
+        # For each chunk of the file (based on the translator capabilities)
+        current_subtitle_idx = self.start_from
+
+        for chunk_num, subs_slice in enumerate(self._get_next_chunk(translator.max_char), start=1):
+            chunk_start_idx = current_subtitle_idx
+            chunk_end_idx = current_subtitle_idx + len(subs_slice) - 1
+
+            # Get scene info for this chunk
+            scene_idx, scene_start_idx, scene_end_idx = scene_map.get(
+                chunk_start_idx, (0, chunk_start_idx, chunk_end_idx)
+            )
+
+            # Build text array (only lines to translate)
+            text = [sub.text for sub in subs_slice]
+
+            # Build DeepL context (surrounding lines)
+            surrounding_context = self._build_deepl_context(
+                scene_idx,
+                chunk_start_idx,
+                chunk_end_idx,
+                scene_start_idx,
+                scene_end_idx,
+            )
+
+            # Include the current chunk in its own context. DeepL translates
+            # each entry of a text list independently and shares only context
+            # between them, so without this a line cannot see its chunk mates.
+            chunk_context_lines = [
+                line for line in (clean_context_line(t) for t in text) if line and line != "..."
+            ]
+
+            context_parts = []
+            if surrounding_context:
+                context_parts.append(surrounding_context)
+            if chunk_context_lines:
+                context_parts.append("\n".join(chunk_context_lines))
+
+            current_context = "\n".join(context_parts) if context_parts else None
+            current_context = fit_context(current_context, text)
+
+            if os.environ.get("DEBUG_CONTEXT"):
+                if current_context:
+                    print(f"\n{'=' * 60}")
+                    print(f"[Chunk {chunk_num}] Lines {chunk_start_idx + 1}-{chunk_end_idx + 1}")
+                    print(f"Context:\n{current_context}")
+                    print(f"{'=' * 60}")
+                else:
+                    print(f"\n[Chunk {chunk_num}] No context (start of scene)")
+
+            # Translate with context
+            translation = translator.translate(
+                text, source_language, destination_language, context=current_context
+            )
+
+            if isinstance(translation, str):
+                translation = translation.splitlines()
+
+            # Manage ASS commands
+            # Insert the styles back in the text instead of |
+            self.text_styles.reverse()
+
+            final_translations = []
+            for line in translation:
+                line_with_styles = ""
+                parts = line.split(r"|")
+                for i, part in enumerate(parts):
+                    line_with_styles += part
+                    if i < len(parts) - 1:
+                        with contextlib.suppress(IndexError):
+                            line_with_styles += self.text_styles.pop()
+                final_translations.append(line_with_styles)
+
+            translation = final_translations
+            for i in range(len(subs_slice)):
+                subs_slice[i].text = translation[i]
+                self.current_subtitle += 1
+                current_subtitle_idx += 1
+
+            self.progress_callback(len(self.subtitles.events), progress=self.current_subtitle)
+
+        print("... Translation done")
+
+    def save_backup(self) -> None:
+        self.subtitles.events = self.subtitles.events[: self.current_subtitle]
+        self.save(self.backup_file)
+
+    def _delete_backup(self) -> None:
+        if os.path.exists(self.backup_file):
+            os.remove(self.backup_file)
+
+    def save(self, filepath: str) -> None:
+        """Saves ASS to file
+
+        Args:
+            filepath (str): Path of the new file
+        """
+        self._delete_backup()
+
+        print(f"Saving {filepath}")
+        with open(filepath, "w", encoding="utf-8") as file_out:
+            pyass.dump(self.subtitles, file_out)

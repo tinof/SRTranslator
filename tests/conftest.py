@@ -1,4 +1,6 @@
 import textwrap
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -41,22 +43,22 @@ Sitten meillä ei ole mitään.
 """
 
 
-def _write_srt(path, content: str) -> str:
+def _write_srt(path: Path, content: str) -> str:
     path.write_text(textwrap.dedent(content).strip() + "\n", encoding="utf-8")
     return str(path)
 
 
 @pytest.fixture
-def write_srt():
+def write_srt() -> Callable[[Path, str], str]:
     """Write a dedented SRT to a path and return the path as a string."""
     return _write_srt
 
 
 @pytest.fixture
-def source_path(tmp_path):
+def source_path(tmp_path: Path) -> str:
     return _write_srt(tmp_path / "movie.srt", SOURCE_SRT)
 
 
 @pytest.fixture
-def translated_path(tmp_path):
+def translated_path(tmp_path: Path) -> str:
     return _write_srt(tmp_path / "movie_fi.srt", TRANSLATED_SRT)
